@@ -7,6 +7,7 @@ import { startLocal, hasSavedGame } from './local.js';
 
 {
 const $app = document.getElementById('app');
+const OFFLINE = !!window.ACT304_OFFLINE; // built without a server: computer opponents only
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
@@ -391,11 +392,11 @@ function homeHtml() {
       <p class="tag">${esc(t('tagline'))}</p>
       <div class="panel">
         <label class="field">${esc(t('yourName'))}<input id="nameInput" maxlength="20" value="${esc(S.name)}" autocomplete="nickname"></label>
-        <h2>${esc(t('playOnline'))}</h2><p class="hint">${esc(t('onlineHint'))}</p>
+        ${OFFLINE ? '' : `<h2>${esc(t('playOnline'))}</h2><p class="hint">${esc(t('onlineHint'))}</p>
         <div class="row" style="margin-bottom:10px"><button class="btn" data-act="create">${esc(t('createRoom'))}</button></div>
         <form class="joinrow" data-form="join"><input id="codeInput" maxlength="5" placeholder="${esc(t('roomCode'))}" value="${esc(S.joinCode)}" aria-label="${esc(t('roomCode'))}"><button class="btn alt on-paper">${esc(t('joinRoom'))}</button></form>
       </div>
-      <div class="panel">
+      <div class="panel">`}
         <h2>${esc(t('playAI'))}</h2><p class="hint">${esc(t('aiHint'))}</p>
         <label class="field">${esc(t('difficulty'))}<select id="levelSel">${['easy', 'normal', 'hard'].map((l) => `<option value="${l}" ${S.level === l ? 'selected' : ''}>${esc(t(l))}</option>`).join('')}</select></label>
         <div class="row"><button class="btn lime" data-act="local">${esc(t('start'))}</button>${saved ? `<button class="btn alt on-paper" data-act="resume">${esc(t('resume'))}</button>` : ''}</div>
@@ -592,13 +593,19 @@ const H = {
   lang() { S.lang = S.lang === 'zh' ? 'en' : 'zh'; LS.set('act304.lang', S.lang); if (S.screen === 'home') readName(); render(); },
   rules() { S.ui.rules = true; render(); },
   closeModal() { S.ui.rules = false; S.ui.zoom = null; render(); },
-  home() { if (S.screen === 'game' && S.view && !S.view.winner && !confirm(S.lang === 'zh' ? '离开这局游戏？' : 'Leave this game?')) return; goHome(); },
+  home() {
+    if (S.screen === 'game' && S.view && !S.view.winner && !(S.leaveAsk > Date.now())) {
+      S.leaveAsk = Date.now() + 3000;
+      return toast(S.lang === 'zh' ? '再点一次「主页」离开（单机对局已自动保存）' : 'Tap Home again to leave (games vs computer are saved)');
+    }
+    goHome();
+  },
   create() { goOnline('create'); },
   local() { goLocal(false); },
   resume() { goLocal(true); },
   playAgain() { S.tr && S.tr.clearSave && S.tr.clearSave(); goLocal(false); },
   async copy(d) {
-    try { await navigator.clipboard.writeText(d.link); toast(t('copied')); } catch { prompt('', d.link); }
+    try { await navigator.clipboard.writeText(d.link); toast(t('copied')); } catch { toast(d.link); }
   },
   addBot() { const l = document.getElementById('botLevel'); S.tr.addBot(l ? l.value : 'normal').then((r) => r.ok || toast(errMsg(r.error))); },
   remove(d) { S.tr.remove(d.pid); },
