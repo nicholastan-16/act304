@@ -274,3 +274,88 @@ input,select{font:16px Inter,system-ui,sans-serif}
 .tile .lbl{font-size:clamp(5px,1.05cqw,9px);max-width:100%;overflow:hidden;text-overflow:clip;white-space:nowrap}
 .pawn{font-size:clamp(6px,1.2cqw,11px)}
 .opp .slot.face{font-size:10px;overflow-wrap:anywhere}
+
+/* ================= Motion & effects =================
+   Overlay (#fx) sits above everything and never takes clicks. */
+#fx{position:fixed;inset:0;pointer-events:none;z-index:70;overflow:hidden}
+.chip.icon{display:inline-grid;place-items:center;padding:6px 9px}
+.btn,.chip,.opt{transition:transform .08s ease,filter .15s}
+.btn:active:not(:disabled),.chip:active,.opt:active:not(:disabled){transform:scale(.96)}
+
+/* pawns: short glides between tiles plus a little jump on each step */
+.pawn{transition:left .14s ease-out,top .14s ease-out}
+.pawn i{font-style:normal;display:block}
+.pawn.hop{animation:hop .15s ease-out}
+@keyframes hop{0%{transform:translate(-50%,-50%)}45%{transform:translate(-50%,-110%) scale(1.12)}100%{transform:translate(-50%,-50%)}}
+.pawn.cur{animation:curglow 1.6s ease-in-out infinite}
+.pawn.cur.hop{animation:hop .15s ease-out}
+@keyframes curglow{50%{box-shadow:0 0 0 5px rgba(243,166,74,.35),0 2px 4px rgba(0,0,0,.45)}}
+.tile.here{animation:herepulse 2s ease-in-out infinite}
+@keyframes herepulse{50%{box-shadow:inset 0 0 0 3px var(--orange),inset 0 0 18px rgba(243,166,74,.45)}}
+.fxland{animation:land .6s ease-out}
+@keyframes land{0%{filter:brightness(1.35)}40%{transform:scale(1.08)}100%{transform:none;filter:none}}
+
+/* die */
+.die{transition:transform .2s}
+.die.tumble{animation:tumble .14s linear infinite}
+@keyframes tumble{0%{transform:rotate(0) translateY(0)}25%{transform:rotate(90deg) translateY(-6px)}50%{transform:rotate(180deg)}75%{transform:rotate(270deg) translateY(-4px)}100%{transform:rotate(360deg)}}
+
+/* action panel: each new step deals in */
+#r-action.enter{animation:dealin .38s cubic-bezier(.2,.8,.2,1) both}
+@keyframes dealin{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+#r-action.enter .qcard{animation:qflip .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:inherit;transform-origin:50% 0}
+@keyframes qflip{from{transform:perspective(800px) rotateX(-70deg);opacity:0}to{transform:none;opacity:1}}
+.opt.right{animation:right .5s ease-out}
+@keyframes right{30%{transform:scale(1.03)}}
+.opt.wrongpick{animation:shake .4s ease-out}
+@keyframes shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+.timer.hurry{color:var(--red);animation:beat 1s ease-in-out infinite}
+@keyframes beat{50%{transform:scale(1.18)}}
+.timer{display:inline-block}
+
+
+/* slot effects */
+.fxstamp{animation:stampin .6s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes stampin{0%{transform:scale(1.35);filter:brightness(1.4)}60%{transform:scale(.96)}100%{transform:none}}
+.fxflip{animation:flip .8s ease-in-out;transform-style:preserve-3d}
+@keyframes flip{0%{transform:perspective(500px) rotateY(0)}50%{transform:perspective(500px) rotateY(90deg);filter:brightness(1.6)}100%{transform:perspective(500px) rotateY(0)}}
+.fxpulse{animation:ring 1.2s ease-out}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(199,240,90,.9)}100%{box-shadow:0 0 0 16px rgba(199,240,90,0)}}
+.trustbar i{transition:width .7s cubic-bezier(.2,.8,.2,1),background .3s}
+.dial .big{display:inline-block}
+
+/* overlay pieces */
+.fxbanner{position:absolute;inset:0;display:grid;place-items:center;animation:bannerbg var(--ms) ease both}
+.fxbanner>div{background:var(--table2,#263845);color:#fff;padding:18px 44px;border-radius:14px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.45);border:3px solid rgba(255,255,255,.12);animation:bannerin var(--ms) cubic-bezier(.2,.8,.2,1) both;max-width:90vw}
+.fxbanner b{display:block;font:400 clamp(28px,5vw,56px)/1.05 "Archivo Black",Impact,sans-serif;letter-spacing:.01em}
+.fxbanner small{display:block;margin-top:6px;font-size:16px;font-weight:600;opacity:.9}
+.fxbanner.red>div{background:var(--red)}
+.fxbanner.lime>div{background:var(--lime);color:#1b2405}
+.fxbanner.orange>div{background:var(--orange);color:#2a1a05}
+@keyframes bannerin{0%{transform:translateX(-60vw) skewX(-12deg);opacity:0}14%{transform:translateX(0) skewX(0);opacity:1}84%{transform:translateX(0);opacity:1}100%{transform:translateX(60vw) skewX(12deg);opacity:0}}
+@keyframes bannerbg{0%,100%{background:transparent}15%,80%{background:rgba(8,14,18,.25)}}
+.fxfloat{position:absolute;transform:translate(-50%,0);font:400 28px/1 "Archivo Black",Impact,sans-serif;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35);animation:floatup 1.5s ease-out both;white-space:nowrap}
+.fxfloat.up{color:#37b24d}.fxfloat.down{color:var(--red)}
+@keyframes floatup{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}15%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-60px) scale(1)}}
+.fxcard{position:absolute;border-radius:10px;box-shadow:0 14px 30px rgba(0,0,0,.4);will-change:transform}
+.fxcard .card{width:100%;height:100%;min-height:0;animation:none;box-shadow:none;overflow:hidden}
+.fxcard.back{background:var(--navy) repeating-linear-gradient(45deg,rgba(255,255,255,.06) 0 6px,transparent 6px 12px);border:3px solid #f2e9d6}
+.fxbubble{position:absolute;transform:translate(-50%,-100%);background:#fff;color:var(--ink,#1c2b35);font-weight:700;font-size:13px;padding:8px 12px;border-radius:12px;box-shadow:0 8px 20px rgba(0,0,0,.35);animation:bubble 3.2s ease both;white-space:nowrap}
+.fxbubble::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fff}
+@keyframes bubble{0%{opacity:0;transform:translate(-50%,-80%) scale(.6)}8%{opacity:1;transform:translate(-50%,-110%) scale(1)}85%{opacity:1;transform:translate(-50%,-110%)}100%{opacity:0;transform:translate(-50%,-130%)}}
+.fxflash{position:absolute;inset:0;animation:fl var(--ms) ease-out both}
+.fxflash.red{box-shadow:inset 0 0 0 0 rgba(198,61,47,0);animation-name:flred}
+.fxflash.lime{animation-name:fllime}
+@keyframes flred{0%,50%,100%{box-shadow:inset 0 0 0 0 rgba(198,61,47,0)}25%,75%{box-shadow:inset 0 0 120px 30px rgba(198,61,47,.55)}}
+@keyframes fllime{0%{background:linear-gradient(90deg,transparent,rgba(199,240,90,.0),transparent)}30%{background:linear-gradient(90deg,transparent 30%,rgba(199,240,90,.28) 50%,transparent 70%)}100%{background:transparent}}
+.fxconfetti{position:absolute;inset:0;width:100%;height:100%}
+.endhero{animation:heroin .7s cubic-bezier(.2,.9,.3,1.3) both}
+@keyframes heroin{from{transform:scale(.6);opacity:0}}
+.modal .sheet{animation:sheetin .35s cubic-bezier(.2,.8,.2,1) both}
+@keyframes sheetin{from{transform:translateY(24px);opacity:0}}
+
+@media (prefers-reduced-motion:reduce){
+  .pawn.hop,.pawn.cur,.tile.here,.die.tumble,#r-action.enter,#r-action.enter .qcard,.fxstamp,.fxflip,.fxpulse,.fxland,.endhero,.modal .sheet,.timer.hurry,.opt.right,.opt.wrongpick{animation:none!important}
+  .fxbanner,.fxbanner>div{animation-duration:1ms!important;animation-delay:0s!important}
+  .fxbanner>div{animation:none}
+}

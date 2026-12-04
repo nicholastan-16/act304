@@ -18,6 +18,7 @@ export function createGame({ players, seed = Date.now(), now = Date.now(), timer
   if (players.length !== 4) throw new Error('ACT 304 needs exactly 4 players');
   const s = {
     v: 1,
+    gid: (seed >>> 0).toString(36) + now.toString(36),
     rng: seed >>> 0,
     timers,
     trust: RULES.trustStart,
@@ -588,7 +589,7 @@ export function getView(s, pid) {
     };
   }
   return {
-    seq: s.seq, round: s.round, trust: s.trust, lowStreak: s.lowStreak, meetingsUsed: s.meetingsUsed,
+    gid: s.gid, seq: s.seq, round: s.round, trust: s.trust, lowStreak: s.lowStreak, meetingsUsed: s.meetingsUsed,
     deckCount: s.deck.length, discardCount: s.discard.length, firstSeat: s.firstSeat,
     winner: s.winner, players, turn: t, meeting, waitingOn: waitingOn(s),
     me: me && {

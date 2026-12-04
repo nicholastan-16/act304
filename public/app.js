@@ -4,6 +4,7 @@ import { STR, LOG, RULES_TEXT } from './i18n.js';
 import { BOARD, CATS, RULES, parseCard, projectOf } from './shared/rules.js';
 import { PROJECTS, QUESTIONS, FACTS } from './shared/content.js';
 import { startLocal, hasSavedGame } from './local.js';
+import { sound, play, banner, floatText, flyCard, pulse, countTo, bubble, flash, confetti, reduced } from './fx.js';
 
 {
 const $app = document.getElementById('app');
@@ -33,7 +34,7 @@ const S = {
   token: getToken(),
   screen: 'home', tr: null, room: null, view: null, chat: [], unread: 0, offset: 0, online: true,
   joinCode: (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5),
-  ui: freshUi(), turnKey: null, lastRoll: null, myTurnSeen: false,
+  ui: freshUi(), turnKey: null, myTurnSeen: false,
 };
 const t = (k, p = {}) => String(STR[S.lang][k] ?? STR.en[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => (p[x] ?? ''));
 
@@ -65,12 +66,13 @@ function slotHtml(v, owner, cat, { mine = false } = {}) {
   const short = esc(catName(cat).split(/[ &与]/)[0]);
   const visitable = S.ui.mode === 'visit' && !mine && slot && !slot.revealed && slot.card === null;
   const seen = !mine && v.me.seen.some((x) => x.target === owner.id && x.cat === cat);
-  if (!slot) return `<div class="slot"><span class="c" style="color:var(--c${cat})">${short}</span>${esc(t('emptySlot'))}</div>`;
+  const ds = `data-slot="${esc(owner.id)}-${cat}"`;
+  if (!slot) return `<div class="slot" ${ds}><span class="c" style="color:var(--c${cat})">${short}</span>${esc(t('emptySlot'))}</div>`;
   if (!slot.card) {
-    return `<button class="slot built ${visitable ? 'pick' : ''} ${seen ? 'seen' : ''}" ${visitable ? `data-act="visitSlot" data-pid="${esc(owner.id)}" data-cat="${cat}"` : 'disabled'} aria-label="${short} ${esc(t('hidden'))}"><span class="c">${short}</span>${esc(t('hidden'))}</button>`;
+    return `<button class="slot built ${visitable ? 'pick' : ''} ${seen ? 'seen' : ''}" ${ds} ${visitable ? `data-act="visitSlot" data-pid="${esc(owner.id)}" data-cat="${cat}"` : 'disabled'} aria-label="${short} ${esc(t('hidden'))}"><span class="c">${short}</span>${esc(t('hidden'))}</button>`;
   }
   const i = cardInfo(slot.card);
-  return `<button class="slot built face" data-act="zoom" data-card="${slot.card}"><span class="c" style="color:var(--c${cat})">${short}${slot.revealed ? ' · ' + esc(t('revealed')) : ''}</span>${esc(i.vn)}<span class="st ${i.good ? 'g' : 'b'}">${i.good ? 'G' : 'B'}</span></button>`;
+  return `<button class="slot built face" ${ds} data-act="zoom" data-card="${slot.card}"><span class="c" style="color:var(--c${cat})">${short}${slot.revealed ? ' · ' + esc(t('revealed')) : ''}</span>${esc(i.vn)}<span class="st ${i.good ? 'g' : 'b'}">${i.good ? 'G' : 'B'}</span></button>`;
 }
 
 // ---------------------------------------------------------------- board
@@ -92,41 +94,102 @@ function tileRC(i) {
 const SIDE = (i) => (i > 0 && i < 11 ? 'top' : i > 11 && i < 22 ? 'right' : i > 22 && i < 33 ? 'bottom' : i > 33 ? 'left' : '');
 const FR = [0.725, ...Array.from({ length: 10 }, (_, k) => 1.45 + k + 0.5), 1.45 + 10 + 0.725].map((x) => (x / 12.9) * 100);
 const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
-function dieHtml(n, anim) {
-  const pips = (PIPS[n] || []).map((k) => `<i style="left:${25 + ((k - 1) % 3) * 25}%;top:${25 + Math.floor((k - 1) / 3) * 25}%"></i>`).join('');
-  return `<div class="die ${anim ? 'roll' : ''}" ${n ? `aria-label="${esc(t('rolled', { n }))}"` : ''}>${pips}</div>`;
+const pipsHtml = (n) => (PIPS[n] || []).map((k) => `<i style="left:${25 + ((k - 1) % 3) * 25}%;top:${25 + Math.floor((k - 1) / 3) * 25}%"></i>`).join('');
+const dieHtml = (n) => `<div class="die" ${n ? `aria-label="${esc(t('rolled', { n }))}"` : ''}>${pipsHtml(n)}</div>`;
+
+function tilesHtml(v) {
+  const curPos = v.turn && !v.winner ? v.players[v.turn.seat].pos : -1;
+  return BOARD.map((tile, i) => {
+    const [r, c] = tileRC(i);
+    return `<div class="tile ${tile.kind} ${SIDE(i)} ${i === curPos ? 'here' : ''}" data-tile="${i}" style="grid-row:${r + 1};grid-column:${c + 1}" title="${esc(t('tile_' + tile.kind))}">${ICON[tile.kind]}<span class="lbl">${TILE_LBL[S.lang][tile.kind]}</span></div>`;
+  }).join('');
+}
+function centreHtml(v) {
+  const low = v.trust < RULES.trustFloor;
+  return `<div style="text-align:center"><div class="mark">ACT304</div><div class="motto">BUILD SAFELY. PROTECT PUBLIC TRUST. FIND THE TRAITOR.</div></div>
+      <div class="dial"><div><div class="big ${low ? 'low' : ''}">${v.trust}%</div><div class="cap">${esc(t('trust'))}</div></div>${dieHtml(v.turn && v.turn.roll)}</div>
+      <div class="decks"><div class="deck g">NUCLEAR GENERAL<b>30</b></div><div class="deck c">CONSTRUCTION<b>${v.deckCount}</b></div><div class="deck i">NUCLEAR INCIDENT<b>30</b></div></div>`;
+}
+const pawnXY = (pos, k) => { const [r, c] = tileRC(pos); return [FR[c] + [-1.6, 1.6, -1.6, 1.6][k], FR[r] + [-1.6, -1.6, 1.6, 1.6][k]]; };
+// Static board for the home screen.
+function boardHtml(v) {
+  const pawns = v.players.map((p, k) => { const [x, y] = pawnXY(p.pos, k); return `<span class="pawn" style="left:${x}%;top:${y}%;background:var(--p${k})">${esc(p.name)}</span>`; }).join('');
+  return `<div class="board" role="img" aria-label="ACT 304 board">${tilesHtml(v)}<div class="centre">${centreHtml(v)}</div><div class="pawns">${pawns}</div></div>`;
 }
 
-function boardHtml(v) {
+// Pawns live outside the re-rendered regions so they can hop tile by tile.
+function syncPawns(v) {
+  const layer = document.getElementById('pawns');
+  if (!layer) return;
   const curPid = v.turn && !v.winner ? v.players[v.turn.seat].id : null;
-  const curPos = curPid ? v.players[v.turn.seat].pos : -1;
-  const tiles = BOARD.map((tile, i) => {
-    const [r, c] = tileRC(i);
-    return `<div class="tile ${tile.kind} ${SIDE(i)} ${i === curPos ? 'here' : ''}" style="grid-row:${r + 1};grid-column:${c + 1}" title="${esc(t('tile_' + tile.kind))}">${ICON[tile.kind]}<span class="lbl">${TILE_LBL[S.lang][tile.kind]}</span></div>`;
-  }).join('');
-  const pawns = v.players.map((p, k) => {
-    const [r, c] = tileRC(p.pos);
-    const dx = [-1.6, 1.6, -1.6, 1.6][k], dy = [-1.6, -1.6, 1.6, 1.6][k];
-    return `<span class="pawn ${p.id === curPid ? 'cur' : ''} ${p.out ? 'out' : ''}" style="left:${FR[c] + dx}%;top:${FR[r] + dy}%;background:var(--p${k})" title="${esc(p.name)}">${esc(p.name.replace(/^Dr\.\s*/, '').slice(0, 1).toUpperCase())}</span>`;
-  }).join('');
-  const roll = v.turn && v.turn.roll;
-  const anim = roll && S.lastRoll !== `${v.round}-${v.turn.seat}-${roll}`;
-  if (anim) S.lastRoll = `${v.round}-${v.turn.seat}-${roll}`;
-  const low = v.trust < RULES.trustFloor;
-  return `<div class="board" role="img" aria-label="ACT 304 board">${tiles}
-    <div class="centre">
-      <div style="text-align:center"><div class="mark">ACT304</div><div class="motto">BUILD SAFELY. PROTECT PUBLIC TRUST. FIND THE TRAITOR.</div></div>
-      <div class="dial"><div><div class="big ${low ? 'low' : ''}">${v.trust}%</div><div class="cap">${esc(t('trust'))}</div></div>${dieHtml(roll, anim)}</div>
-      <div class="decks"><div class="deck g">NUCLEAR GENERAL<b>30</b></div><div class="deck c">CONSTRUCTION<b>${v.deckCount}</b></div><div class="deck i">NUCLEAR INCIDENT<b>30</b></div></div>
-    </div>
-    <div class="pawns">${pawns}</div></div>`;
+  for (const el of layer.children) if (!v.players.some((p) => p.id === el.dataset.pid)) el.remove();
+  v.players.forEach((p, k) => {
+    let el = layer.querySelector(`[data-pid="${CSS.escape(p.id)}"]`);
+    if (!el) {
+      el = document.createElement('span');
+      el.className = 'pawn';
+      el.dataset.pid = p.id;
+      el.innerHTML = '<i></i>';
+      layer.appendChild(el);
+    }
+    el.style.background = `var(--p${k})`;
+    el.title = p.name;
+    el.firstChild.textContent = p.name.replace(/^Dr\.\s*/, '').slice(0, 1).toUpperCase();
+    el.classList.toggle('cur', p.id === curPid);
+    el.classList.toggle('out', !!p.out);
+    if (!FX.hopping[p.id]) {
+      const [x, y] = pawnXY(p.pos, k);
+      el.style.left = `${x}%`; el.style.top = `${y}%`;
+      FX.shown[p.id] = p.pos;
+    }
+  });
+}
+function hopPawn(pid, k, from, to, at) {
+  const steps = (to - from + BOARD.length) % BOARD.length;
+  if (!steps || steps > 12 || reduced()) return 0;
+  FX.hopping[pid] = true;
+  const per = 150;
+  for (let i = 1; i <= steps; i++) {
+    later(at + (i - 1) * per, () => {
+      const el = document.querySelector(`#pawns [data-pid="${CSS.escape(pid)}"]`);
+      if (!el) return;
+      const [x, y] = pawnXY((from + i) % BOARD.length, k);
+      el.style.left = `${x}%`; el.style.top = `${y}%`;
+      el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop');
+      play('step', i);
+    });
+  }
+  later(at + steps * per, () => {
+    FX.hopping[pid] = false;
+    FX.shown[pid] = to;
+    play('land');
+    pulse(document.querySelector(`[data-tile="${to}"]`), 'fxland', 900);
+    if (S.view) syncPawns(S.view);
+  });
+  return steps * per + 120;
+}
+function tumbleDie(final, at) {
+  const ms = reduced() ? 0 : 620;
+  later(at, () => {
+    play('dice');
+    const die = document.querySelector('#r-centre .die');
+    if (!die || !ms) return;
+    die.classList.add('tumble');
+    let n = 0;
+    const iv = setInterval(() => {
+      const d = document.querySelector('#r-centre .die');
+      if (!d || ++n > 8) { clearInterval(iv); if (d) { d.innerHTML = pipsHtml(final); d.classList.remove('tumble'); pulse(d, 'fxland', 600); } return; }
+      d.innerHTML = pipsHtml(1 + Math.floor(Math.random() * 6));
+    }, 70);
+  });
+  return ms;
 }
 
 // ---------------------------------------------------------------- top bar + players
 function topHtml(v) {
   const low = v.trust < RULES.trustFloor;
   const left = RULES.maxMeetings - v.meetingsUsed;
-  return `<header class="top">
+  return `
     <div class="mark">ACT304</div>
     <div class="stat"><b>${esc(t('round', { r: v.round }))}</b><span>${esc(t('meetingsLeft', { n: left }))}</span></div>
     <div class="stat"><b>${esc(t('trust'))} ${v.trust}%</b><div class="trustbar ${low ? 'low' : ''}"><i style="width:${v.trust}%"></i><u></u></div></div>
@@ -136,13 +199,13 @@ function topHtml(v) {
     ${!S.online && S.tr && S.tr.kind === 'online' ? `<span class="chip" style="background:var(--red)">${esc(t('disconnected'))}</span>` : ''}
     <button class="chip" data-act="rules">${esc(t('rules'))}</button>
     <button class="chip" data-act="lang">${esc(t('lang'))}</button>
-    <button class="chip" data-act="home">${esc(t('home'))}</button>
-  </header>`;
+    ${soundBtn()}
+    <button class="chip" data-act="home">${esc(t('home'))}</button>`;
 }
 
 function oppsHtml(v) {
   const curPid = v.turn && !v.winner ? v.players[v.turn.seat].id : null;
-  return `<section class="opps" aria-label="Players">${v.players.map((p, k) => {
+  return `${v.players.map((p, k) => {
     if (p.id === v.me.id) return '';
     const member = S.room && S.room.members.find((m) => m.id === p.id);
     const badges = [
@@ -151,13 +214,13 @@ function oppsHtml(v) {
       p.out ? `<span class="badge red">${esc(t('outBadge'))} · ${esc(t('traitor'))}</span>` : '',
       !p.canVote && !p.out ? `<span class="badge blue">${esc(t('noVoteBadge'))}</span>` : '',
     ].join('');
-    return `<div class="opp ${p.id === curPid ? 'cur' : ''}">
+    return `<div class="opp ${p.id === curPid ? 'cur' : ''}" data-pid="${esc(p.id)}">
       <span class="dot" style="background:var(--p${k})"></span>
       <span class="nm">${esc(p.name)}${badges}</span>
       <span class="meta">${esc(t('cards', { n: p.handCount }))}</span>
       <div class="slots">${CATS.map((c) => slotHtml(v, p, c)).join('')}</div>
     </div>`;
-  }).join('')}</section>`;
+  }).join('')}`;
 }
 
 // ---------------------------------------------------------------- action panel
@@ -346,15 +409,24 @@ function logLines(v) {
     return `<div class="ln ${cls}">${L[e.k](e.p, n, logX)}</div>`;
   }).join('');
 }
-function feedHtml(v) {
+function feedTabsHtml(v) {
   const online = S.tr && S.tr.kind === 'online';
   const tab = online ? S.ui.tab : 'log';
-  const chat = S.chat.map((m) => `<div class="ln"><b style="color:var(--p${Math.max(0, seatOf(v, m.from))})">${esc(m.name)}:</b> ${esc(m.text)}</div>`).join('');
-  return `<section class="feed">
-    <div class="tabs"><button class="${tab === 'log' ? 'on' : ''}" data-act="tab" data-tab="log">${esc(t('log'))}</button>${online ? `<button class="${tab === 'chat' ? 'on' : ''}" data-act="tab" data-tab="chat">${esc(t('chat'))}${S.unread && tab !== 'chat' ? `<span class="n">${S.unread}</span>` : ''}</button>` : ''}</div>
-    <div class="lines" id="lines">${tab === 'log' ? logLines(v) : chat}</div>
-    ${tab === 'chat' ? `<form class="chatform" data-form="chat"><input id="chatInput" maxlength="200" autocomplete="off" placeholder="${esc(t('chatPh'))}"><button class="btn small">${esc(t('send'))}</button></form>` : ''}
-  </section>`;
+  return `<button class="${tab === 'log' ? 'on' : ''}" data-act="tab" data-tab="log">${esc(t('log'))}</button>${online ? `<button class="${tab === 'chat' ? 'on' : ''}" data-act="tab" data-tab="chat">${esc(t('chat'))}${S.unread && tab !== 'chat' ? `<span class="n">${S.unread}</span>` : ''}</button>` : ''}`;
+}
+function feedLinesHtml(v) {
+  const online = S.tr && S.tr.kind === 'online';
+  if (!(online && S.ui.tab === 'chat')) return logLines(v);
+  return S.chat.map((m) => `<div class="ln"><b style="color:var(--p${Math.max(0, seatOf(v, m.from))})">${esc(m.name)}:</b> ${esc(m.text)}</div>`).join('');
+}
+function chatFormHtml() {
+  const online = S.tr && S.tr.kind === 'online';
+  return online && S.ui.tab === 'chat' ? `<form class="chatform" data-form="chat"><input id="chatInput" maxlength="200" autocomplete="off" placeholder="${esc(t('chatPh'))}"><button class="btn small">${esc(t('send'))}</button></form>` : '';
+}
+const SPK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>';
+function soundBtn() {
+  const off = sound.muted;
+  return `<button class="chip icon" data-act="sound" aria-pressed="${!off}" aria-label="${esc(t(off ? 'soundOn' : 'soundOff'))}" title="${esc(t(off ? 'soundOn' : 'soundOff'))}">${SPK}${off ? '<path d="M17 9l5 6M22 9l-5 6"/>' : '<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>'}</svg></button>`;
 }
 
 // ---------------------------------------------------------------- modals
@@ -387,7 +459,7 @@ function homeHtml() {
   return `<main class="home">
     <div class="art">${previewBoard()}</div>
     <div>
-      <div class="toplinks"><button class="chip" data-act="rules">${esc(t('rules'))}</button><button class="chip" data-act="lang">${esc(t('lang'))}</button></div>
+      <div class="toplinks">${soundBtn()}<button class="chip" data-act="rules">${esc(t('rules'))}</button><button class="chip" data-act="lang">${esc(t('lang'))}</button></div>
       <h1 class="mark">ACT 304</h1>
       <p class="tag">${esc(t('tagline'))}</p>
       <div class="panel">
@@ -413,7 +485,6 @@ function previewBoard() {
     turn: { seat: 1, roll: 4, step: 'main' },
     players: [{ id: 'a', name: 'A', pos: 7 }, { id: 'b', name: 'B', pos: 11 }, { id: 'c', name: 'C', pos: 26 }, { id: 'd', name: 'D', pos: 38 }],
   };
-  S.lastRoll = 'preview';
   return boardHtml(fake);
 }
 
@@ -428,7 +499,7 @@ function lobbyHtml() {
       <span class="who">${esc(m.name)}${m.id === r.host ? `<span class="tag2">${esc(t('host'))}</span>` : ''}${m.id === r.you ? `<span class="tag2">${esc(t('you'))}</span>` : ''}${m.bot ? `<span class="tag2">${esc(t('bot'))} · ${esc(t(m.level || 'normal'))}</span>` : ''}${!m.online ? `<span class="tag2">${esc(t('offline'))}</span>` : ''}</span>
       ${isHost && m.id !== r.you ? `<button class="btn small alt on-paper" data-act="remove" data-pid="${esc(m.id)}">${esc(t('remove'))}</button>` : ''}</li>`;
   }).join('');
-  return `<main class="lobby"><div class="toplinks"><button class="chip" data-act="rules">${esc(t('rules'))}</button><button class="chip" data-act="lang">${esc(t('lang'))}</button></div>
+  return `<main class="lobby"><div class="toplinks">${soundBtn()}<button class="chip" data-act="rules">${esc(t('rules'))}</button><button class="chip" data-act="lang">${esc(t('lang'))}</button></div>
     <div class="panel">
       <p class="hint">${esc(t('roomCode'))}</p><div class="code">${esc(r.code)}</div>
       <div class="row" style="margin-top:10px"><button class="btn small alt on-paper" data-act="copy" data-link="${esc(link)}">${esc(t('shareLink'))}</button></div>
@@ -443,32 +514,65 @@ function lobbyHtml() {
     </div></main>`;
 }
 
-function gameHtml(v) {
-  return `<div class="game">${topHtml(v)}
-    <section class="boardwrap">${boardHtml(v)}</section>
-    <aside class="side">${oppsHtml(v)}<section class="action" aria-live="polite">${actionHtml(v)}</section>${feedHtml(v)}</aside>
-    ${dockHtml(v)}</div>
-    ${v.winner && S.ui.endOpen ? endModal(v) : ''}`;
+const GAME_SKELETON = `<div class="game" id="gameRoot">
+  <header class="top" id="r-top"></header>
+  <section class="boardwrap"><div class="board" role="img" aria-label="ACT 304 board"><div id="r-tiles" style="display:contents"></div><div class="centre" id="r-centre"></div><div class="pawns" id="pawns"></div></div></section>
+  <aside class="side"><section class="opps" id="r-opps" aria-label="Players"></section><section class="action" id="r-action" aria-live="polite"></section>
+    <section class="feed"><div class="tabs" id="r-tabs"></div><div class="lines" id="lines"></div><div id="r-chat"></div></section></aside>
+  <section class="dock" id="r-dock"></section></div><div id="r-modal"></div>`;
+
+// Replace a region only when its markup changed, so running animations and inputs survive.
+function region(id, html) {
+  const el = document.getElementById(id);
+  if (!el || el._h === html) return false;
+  el.innerHTML = html;
+  el._h = html;
+  return true;
+}
+
+function renderGame(v) {
+  if (!document.getElementById('gameRoot')) { $app.innerHTML = GAME_SKELETON; FX.shown = {}; FX.hopping = {}; }
+  region('r-top', topHtml(v));
+  region('r-tiles', tilesHtml(v));
+  region('r-centre', centreHtml(v));
+  region('r-opps', oppsHtml(v));
+  // A new step slides in, after any pawn movement still on its way.
+  const stepKey = v.winner ? 'over' : v.meeting ? `m${v.meetingsUsed}-${v.meeting.phase}` : `${v.round}-${v.turn.seat}-${v.turn.step}`;
+  if (region('r-action', actionHtml(v)) && stepKey !== FX.stepKey) {
+    FX.stepKey = stepKey;
+    const a = document.getElementById('r-action');
+    a.style.animationDelay = `${Math.min(2500, Math.max(0, FX.hold - Date.now()))}ms`;
+    a.classList.remove('enter'); void a.offsetWidth; a.classList.add('enter');
+  }
+  region('r-tabs', feedTabsHtml(v));
+  const lines = document.getElementById('lines');
+  const atBottom = lines.scrollTop + lines.clientHeight >= lines.scrollHeight - 30;
+  if (region('lines', feedLinesHtml(v)) && atBottom) lines.scrollTop = lines.scrollHeight;
+  region('r-chat', chatFormHtml());
+  region('r-dock', dockHtml(v));
+  region('r-modal', v.winner && S.ui.endOpen ? endModal(v) : S.ui.rules ? rulesModal() : S.ui.zoom ? zoomModal(S.ui.zoom) : '');
+  syncPawns(v);
 }
 
 // ---------------------------------------------------------------- render
 function render() {
   document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
-  // keep focus, typing and scroll across re-renders
+  // keep focus and typing across re-renders
   const ae = document.activeElement;
   const focus = ae && ae.id ? { id: ae.id, val: ae.value, s: ae.selectionStart, e: ae.selectionEnd } : null;
-  const lines = document.getElementById('lines');
-  const atBottom = !lines || lines.scrollTop + lines.clientHeight >= lines.scrollHeight - 30;
   const winY = window.scrollY;
-  let html = '';
-  if (S.screen === 'home') html = homeHtml();
-  else if (S.screen === 'lobby' && S.room) html = lobbyHtml();
-  else if (S.screen === 'game' && S.view) html = gameHtml(S.view);
-  else html = `<p class="boot">…</p>`;
-  if (S.ui.rules) html += rulesModal();
-  else if (S.ui.zoom) html += zoomModal(S.ui.zoom);
-  $app.innerHTML = html;
-  if (focus) {
+  if (S.screen === 'game' && S.view) {
+    renderGame(S.view);
+  } else {
+    let html = '';
+    if (S.screen === 'home') html = homeHtml();
+    else if (S.screen === 'lobby' && S.room) html = lobbyHtml();
+    else html = `<p class="boot">…</p>`;
+    if (S.ui.rules) html += rulesModal();
+    else if (S.ui.zoom) html += zoomModal(S.ui.zoom);
+    $app.innerHTML = html;
+  }
+  if (focus && document.activeElement !== document.getElementById(focus.id)) {
     const el = document.getElementById(focus.id);
     if (el) {
       if (el.tagName === 'INPUT') el.value = focus.val;
@@ -476,17 +580,18 @@ function render() {
       try { if (focus.s != null) el.setSelectionRange(focus.s, focus.e); } catch { /* selects */ }
     }
   }
-  const nl = document.getElementById('lines');
-  if (nl && atBottom) nl.scrollTop = nl.scrollHeight;
   window.scrollTo(0, winY);
   updateTimers();
 }
 
 function updateTimers() {
   const now = Date.now() + S.offset;
+  const mine = S.view && !S.view.winner && S.view.waitingOn.includes(S.view.me.id);
   for (const el of document.querySelectorAll('[data-deadline]')) {
     const s = Math.max(0, Math.ceil((Number(el.dataset.deadline) - now) / 1000));
     el.textContent = `${s}s`;
+    el.classList.toggle('hurry', s <= 5);
+    if (mine && s <= 5 && s > 0 && FX.tickS !== `${el.dataset.deadline}-${s}`) { FX.tickS = `${el.dataset.deadline}-${s}`; play('tick'); }
   }
 }
 setInterval(updateTimers, 250);
@@ -503,7 +608,9 @@ const errMsg = (e) => (STR[S.lang]['err_' + e] ? t('err_' + e) : t('err_generic'
 
 // ---------------------------------------------------------------- state from transports
 function onView(v) {
-  if (S.view && v.seq < S.view.seq && v.round === S.view.round) return;
+  if (S.view && v.gid === S.view.gid && v.seq < S.view.seq) return;
+  const prev = S.view && S.view.gid === v.gid ? S.view : null;
+  const rects = new Map([...document.querySelectorAll('.hand [data-card]')].map((el) => [el.dataset.card, el.getBoundingClientRect()]));
   if (typeof v.now === 'number') S.offset = v.now - Date.now();
   const key = v.turn ? `${v.round}-${v.turn.seat}` : '';
   if (key !== S.turnKey) { // new turn: clear per-turn UI
@@ -517,14 +624,198 @@ function onView(v) {
   if (S.ui.sel && !v.me.hand.includes(S.ui.sel)) S.ui.sel = null;
   if (v.meeting && S.tr && S.tr.kind === 'online' && (!S.view || !S.view.meeting)) { S.ui.tab = 'chat'; S.unread = 0; }
   if (!v.meeting && S.view && S.view.meeting && S.ui.tab === 'chat') S.ui.tab = 'log';
-  if (v.winner && (!S.view || !S.view.winner)) S.ui.endOpen = true;
   const myMove = v.waitingOn.includes(v.me.id);
   document.title = myMove && !v.winner ? `● ${t('yourTurn')} — ACT 304` : 'ACT 304';
   if (myMove && !S.myTurnSeen && navigator.vibrate) navigator.vibrate(60);
   S.myTurnSeen = myMove;
   S.view = v;
+  scheduleFx(prev, v, rects);
+  if (v.winner && !(prev && prev.winner)) {
+    // let the last move and the verdict play out before the results sheet
+    S.ui.endOpen = false;
+    const wait = prev ? Math.max(0, FX.clock - Date.now()) + 900 : 0;
+    later(wait, () => { if (S.view === v || (S.view && S.view.gid === v.gid)) { S.ui.endOpen = true; render(); } });
+  }
   if (S.screen !== 'game') S.screen = 'game';
   render();
+}
+
+// ---------------------------------------------------------------- effects: turn new log entries into sound + motion
+const FX = { logN: -1, clock: 0, hold: 0, shown: {}, hopping: {}, stepKey: null, tickS: null };
+const later = (ms, fn) => setTimeout(fn, Math.max(0, ms));
+const rectOf = (el) => (el ? el.getBoundingClientRect() : null);
+
+function scheduleFx(prev, v, rects) {
+  const lastN = v.log.length ? v.log[v.log.length - 1].n : -1;
+  if (!prev) { // first view of this game (start, resume, reconnect): no replay
+    FX.logN = lastN;
+    FX.clock = Date.now();
+    FX.stepKey = null;
+    if (v.waitingOn.includes(v.me.id) && !v.winner) later(400, () => { play('yourTurn'); banner(t('yourTurn'), { tone: 'orange', ms: 1100 }); });
+    return;
+  }
+  const fresh = v.log.filter((e) => e.n > FX.logN);
+  FX.logN = Math.max(FX.logN, lastN);
+  let at = Math.max(0, FX.clock - Date.now());
+  if (at > 4000) at = 0; // never fall far behind the game
+  const ctx = { at, trustPre: false, prev, v, rects };
+  for (const e of fresh) ctx.at += fxFor(e, ctx);
+  if (prev.meeting && v.meeting) {
+    if (v.meeting.voted.length > prev.meeting.voted.length) play('vote');
+    if (v.meeting.ready.length > prev.meeting.ready.length) play('pop');
+  }
+  FX.clock = Date.now() + ctx.at;
+}
+
+function fxFor(e, ctx) {
+  const { prev, v, rects, at } = ctx;
+  const p = e.p || {};
+  const me = v.me.id;
+  const q = (sel) => document.querySelector(sel);
+  const slotEl = (pid, cat) => q(`[data-slot="${CSS.escape(pid)}-${cat}"]`);
+  const anchor = (pid) => (pid === me ? q('.mysite') : q(`.opp[data-pid="${CSS.escape(pid)}"]`));
+  const handAnchor = (pid) => (pid === me ? q('.hand .cards') : anchor(pid));
+  const face = (c) => cardHtml(c, { act: '' });
+  switch (e.k) {
+    case 'roll': {
+      const from = FX.shown[p.player] ?? (prev.players.find((x) => x.id === p.player) || {}).pos;
+      const d = tumbleDie(p.roll, at);
+      const h = from == null ? 0 : hopPawn(p.player, seatOf(v, p.player), from, p.pos, at + d);
+      FX.hold = Date.now() + at + d + h; // the next step waits for the pawn to land
+      return d + h;
+    }
+    case 'answer':
+      later(at, () => play(p.correct ? 'correct' : 'wrong'));
+      return 250;
+    case 'trust': {
+      if (!ctx.trustPre) { // show the old value until the change plays
+        ctx.trustPre = true;
+        const dial = q('#r-centre .dial .big'), bar = q('#r-top .trustbar i');
+        if (dial && at > 0) dial.textContent = `${p.from}%`;
+        if (bar) { bar.style.transition = 'none'; bar.style.width = `${p.from}%`; void bar.offsetWidth; bar.style.transition = ''; }
+      }
+      later(at, () => {
+        const dial = q('#r-centre .dial .big'), bar = q('#r-top .trustbar i');
+        countTo(dial, p.from, p.to);
+        floatText(dial, `${p.delta > 0 ? '+' : ''}${p.delta}%`, p.delta > 0 ? 'up' : 'down');
+        if (bar) bar.style.width = `${p.to}%`;
+        play(p.delta > 0 ? 'trustUp' : 'trustDown');
+        if (p.from >= RULES.trustFloor && p.to < RULES.trustFloor) later(600, () => { play('warn'); flash('red', 900); });
+      });
+      return 550;
+    }
+    case 'inspect':
+      later(at, () => { flash('lime', 900); play('scan'); banner(t('tile_X'), { tone: 'lime', sub: `${pname(v, p.owner)} · ${catName(p.cat)}`, ms: 1500 }); });
+      later(at + 1000, () => {
+        const el = slotEl(p.owner, p.cat);
+        const good = parseCard(p.card).good;
+        pulse(el, 'fxflip', 900);
+        play('stamp');
+        floatText(el, good ? 'GOOD' : 'BAD', good ? 'up' : 'down');
+      });
+      return 1500;
+    case 'inspectNone':
+      later(at, () => { play('scan'); banner(t('tile_X'), { tone: 'lime', ms: 1100 }); });
+      return 900;
+    case 'support':
+      later(at, () => play('flip'));
+      return 250;
+    case 'draw': {
+      const deck = () => rectOf(q('#r-centre .deck.c'));
+      if (p.player === me) {
+        const had = new Set(prev.me.hand);
+        const got = v.me.hand.filter((c) => !had.has(c));
+        got.forEach((c) => { const el = q(`.hand [data-card="${c}"]`); if (el && at > 0) el.style.visibility = 'hidden'; });
+        got.forEach((c, i) => later(at + i * 200, () => { flyCard(deck(), q(`.hand [data-card="${c}"]`), { html: face(c) }); play('card'); }));
+        return 300 + got.length * 200;
+      }
+      later(at, () => { flyCard(deck(), handAnchor(p.player), { back: true, hideTarget: false, ms: 520 }); play('card'); });
+      return 350;
+    }
+    case 'implemented':
+    case 'replaced': {
+      const card = p.player === me ? (v.players.find((x) => x.id === me).built[p.cat] || {}).card : null;
+      const from = card ? rects.get(card) : null;
+      later(at, () => {
+        const el = slotEl(p.player, p.cat);
+        const d = from ? flyCard(from, el, { html: face(card) }) : flyCard(rectOf(handAnchor(p.player)), el, { back: true, ms: 450 });
+        later(d, () => { play('stamp'); pulse(el, 'fxstamp', 700); });
+      });
+      return 750;
+    }
+    case 'visit':
+      later(at, () => { play('flip'); pulse(slotEl(p.target, p.cat), 'fxpulse', 1300); });
+      return 400;
+    case 'claim':
+      later(at, () => { play('pop'); bubble(anchor(p.player), `${pname(v, p.target)} · ${catName(p.cat)}: ${p.good ? 'GOOD' : 'BAD'}`); });
+      return 300;
+    case 'tradeOffer':
+      later(at, () => {
+        if (p.to === me) { play('notify'); pulse(q('#r-action'), 'fxpulse', 1300); } else play('pop');
+      });
+      return 250;
+    case 'traded':
+      later(at, () => {
+        play('swap');
+        const a = handAnchor(p.from), b = handAnchor(p.to);
+        flyCard(rectOf(a), b, { back: true, hideTarget: false });
+        flyCard(rectOf(b), a, { back: true, hideTarget: false, delay: 140 });
+      });
+      return 750;
+    case 'tradeDeclined':
+      later(at, () => play('wrong'));
+      return 250;
+    case 'discarded':
+      later(at, () => play('card'));
+      return 200;
+    case 'reshuffle':
+      later(at, () => play('shuffle'));
+      return 450;
+    case 'meeting':
+    case 'finalVerdict':
+      later(at, () => {
+        play('siren');
+        flash('red', 1300);
+        banner(t(e.k), { tone: 'red', sub: p.by ? t('calledBy', { name: pname(v, p.by) }) : '', ms: 1900 });
+      });
+      return 1400;
+    case 'voteResult':
+      later(at, () => play('drumroll'));
+      later(at + 950, () => {
+        const name = p.target ? pname(v, p.target) : '';
+        if (p.target && p.traitor) {
+          play(v.me.identity === 'bad' ? 'sad' : 'caught');
+          if (v.me.identity !== 'bad') confetti({ count: 90 });
+          banner(t('resultOut', { name }), { tone: 'lime', sub: t('wasTraitor', { name }), ms: 2300 });
+        } else if (p.target) {
+          play('sad');
+          banner(t('resultOut', { name }), { tone: 'red', sub: t('wasGood', { name }), ms: 2300 });
+        } else {
+          play('wrong');
+          banner(t('resultNone'), { ms: 1700 });
+        }
+      });
+      return 1500;
+    case 'trustWarn':
+      later(at, () => play('warn'));
+      return 450;
+    case 'roundEnd':
+      if (p.round >= RULES.maxRounds || v.winner) return 0;
+      later(at, () => { play('round'); banner(t('round', { r: p.round + 1 }), { ms: 1100 }); });
+      return 900;
+    case 'turn':
+      if (p.player !== me) return 0;
+      later(at, () => { play('yourTurn'); banner(t('yourTurn'), { tone: 'orange', ms: 1100 }); });
+      return 500;
+    case 'gameOver':
+      later(at + 300, () => {
+        const won = p.side !== 'none' && (p.side === 'good') === (v.me.identity === 'good');
+        play(won ? 'win' : 'lose');
+        if (won) confetti();
+      });
+      return 600;
+  }
+  return 0;
 }
 
 async function goOnline(kind, code) {
@@ -569,7 +860,7 @@ function goLocal(resume) {
   if (lv) { S.level = lv.value; LS.set('act304.level', S.level); }
   if (S.tr) S.tr.close();
   S.room = null; S.chat = []; S.view = null; S.turnKey = null;
-  S.tr = startLocal({ name, level: S.level, resume, onView });
+  S.tr = startLocal({ name, level: S.level, resume, onView, busy: () => FX.clock - Date.now() });
   S.screen = 'game';
   render();
 }
@@ -590,6 +881,7 @@ async function send(action) {
 
 // ---------------------------------------------------------------- events
 const H = {
+  sound() { sound.unlock(); sound.setMuted(!sound.muted); if (!sound.muted) play('notify'); if (S.screen === 'game') { region('r-top', topHtml(S.view)); } else { if (S.screen === 'home') readName(); render(); } },
   lang() { S.lang = S.lang === 'zh' ? 'en' : 'zh'; LS.set('act304.lang', S.lang); if (S.screen === 'home') readName(); render(); },
   rules() { S.ui.rules = true; render(); },
   closeModal() { S.ui.rules = false; S.ui.zoom = null; render(); },
@@ -652,6 +944,7 @@ document.addEventListener('click', (e) => {
   const fn = H[el.dataset.act];
   if (!fn || el.disabled) return;
   e.preventDefault();
+  if (el.dataset.act !== 'sound') play('click');
   fn({ ...el.dataset });
 });
 document.addEventListener('change', (e) => {
@@ -676,6 +969,7 @@ document.addEventListener('submit', (e) => {
     if (text && S.tr) { S.tr.chat(text); inp.value = ''; }
   }
 });
+for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => sound.unlock(), { capture: true, passive: true });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.ui.rules || S.ui.zoom)) H.closeModal(); });
 
 render();

@@ -10,7 +10,7 @@ export const hasSavedGame = () => {
   try { const g = JSON.parse(localStorage.getItem(SAVE_KEY)); return !!(g && g.state && !g.state.winner); } catch { return false; }
 };
 
-export function startLocal({ name, level = 'normal', resume = false, onView }) {
+export function startLocal({ name, level = 'normal', resume = false, onView, busy = () => 0 }) {
   let saved = null;
   if (resume) { try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch { saved = null; } }
   let state, lvl;
@@ -40,7 +40,7 @@ export function startLocal({ name, level = 'normal', resume = false, onView }) {
           const a = botDecide(getView(state, id), { level: lvl });
           if (a && applyAction(state, id, a, Date.now()).ok) { emit(); return schedule(); }
         }
-      }, botThinkMs(state));
+      }, botThinkMs(state) + Math.min(4000, Math.max(0, busy())));
     }
   };
   setTimeout(() => { emit(); schedule(); }, 0);
