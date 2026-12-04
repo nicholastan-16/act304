@@ -471,6 +471,7 @@ function homeHtml() {
       <div class="panel">`}
         <h2>${esc(t('playAI'))}</h2><p class="hint">${esc(t('aiHint'))}</p>
         <label class="field">${esc(t('difficulty'))}<select id="levelSel">${['easy', 'normal', 'hard'].map((l) => `<option value="${l}" ${S.level === l ? 'selected' : ''}>${esc(t(l))}</option>`).join('')}</select></label>
+        <p class="hint" id="levelHint">${esc(t('lvl_' + S.level))}</p>
         <div class="row"><button class="btn lime" data-act="local">${esc(t('start'))}</button>${saved ? `<button class="btn alt on-paper" data-act="resume">${esc(t('resume'))}</button>` : ''}</div>
       </div>
     </div>
@@ -948,6 +949,7 @@ document.addEventListener('click', (e) => {
   fn({ ...el.dataset });
 });
 document.addEventListener('change', (e) => {
+  if (e.target.id === 'levelSel') { S.level = e.target.value; LS.set('act304.level', S.level); const h = document.getElementById('levelHint'); if (h) h.textContent = t('lvl_' + S.level); return; }
   const f = e.target.dataset && e.target.dataset.field;
   if (!f) return;
   const [grp, key] = f.split('.');

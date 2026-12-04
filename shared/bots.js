@@ -3,10 +3,14 @@
 import { CATS, parseCard, RULES } from './rules.js';
 import { QUESTIONS } from './content.js';
 
+// lie: how often the Traitor turns a GOOD it saw into a BAD claim (smart levels never lie to
+//      the face of a player who can check it, and only frame when it helps).
+// hold: until this round the Traitor keeps Bad cards in hand and shows Good "cover" cards (0 = never).
+// noise: honest directors also build Bad versions early when no Good one is at hand.
 export const BOT_LEVELS = {
-  easy: { accGeneral: 0.6, accIncident: 0.55, callAt: 3 },
-  normal: { accGeneral: 0.72, accIncident: 0.68, callAt: 3 },
-  hard: { accGeneral: 0.85, accIncident: 0.8, callAt: 2 },
+  easy: { accGeneral: 0.6, accIncident: 0.55, callAt: 3, lie: 0.5, smartLies: false, hold: 0, noise: 0 },
+  normal: { accGeneral: 0.72, accIncident: 0.68, callAt: 3, lie: 0.2, smartLies: true, hold: 2, noise: 0 },
+  hard: { accGeneral: 0.85, accIncident: 0.8, callAt: 3, lie: 0.3, smartLies: true, hold: 3, noise: 0.05 },
 };
 
 const pick = (rand, arr) => arr[Math.floor(rand() * arr.length)];
@@ -67,6 +71,29 @@ export function suspicion(view) {
   return score;
 }
 
+// Should the Traitor reveal its Bad cards now? Smart Traitors wait behind Good covers and
+// switch late or all at once (finishing four Bad cards ends the game in their favour).
+function traitorBuildsBad(view, me, mine, L) {
+  if (!L.hold) return true;
+  const badBuilt = CATS.filter((c) => mine.built[c] && !parseCard(mine.built[c].card).good).length;
+  const badInHand = new Set(me.hand.filter((id) => { const c = parseCard(id); return c.task === me.task && !c.good && !(mine.built[c.cat] && !parseCard(mine.built[c.cat].card).good); }).map((id) => parseCard(id).cat)).size;
+  if (badBuilt + badInHand >= 4) return view.trust >= RULES.trustFloor; // finish in one turn
+  const handFull = me.hand.length >= RULES.handLimit - 1;
+  return view.round >= L.hold || (handFull && view.round >= Math.min(L.hold, 3));
+}
+
+// A false claim is only worth it against a player who cannot prove it wrong to the table:
+// a computer director already under public suspicion, and never about a slot others visited too.
+function safeToFrame(view, seen) {
+  const target = view.players.find((p) => p.id === seen.target);
+  if (!target || !target.bot) return false;
+  const othersVisited = view.log.some((e) => e.k === 'visit' && e.p.target === seen.target && e.p.cat === seen.cat && e.p.player !== view.me.id);
+  if (othersVisited) return false;
+  const pubBad = CATS.some((c) => target.built[c] && target.built[c].revealed && !parseCard(target.built[c].card).good);
+  const accused = view.log.some((e) => e.k === 'claim' && e.p.target === seen.target && !e.p.good && e.p.player !== view.me.id);
+  return pubBad || accused || view.round >= RULES.maxRounds - 4;
+}
+
 function bestTarget(score, rand) {
   const entries = Object.entries(score);
   if (!entries.length) return null;
@@ -124,7 +151,10 @@ export function botDecide(view, { rand = Math.random, level = 'normal' } = {}) {
         const score = suspicion(view);
         const target = bestTarget(score, rand);
         const lateGame = view.round >= RULES.maxRounds - 3;
-        if (target && (score[target] >= L.callAt || (lateGame && score[target] >= 1.5))) return { type: 'callMeeting' };
+        const second = Object.values(score).sort((a, b) => b - a)[1] ?? 0;
+        const clear = target && score[target] - second >= 1.5;
+        const strong = view.round >= 3 ? L.callAt : L.callAt + 1.5;
+        if (clear && (score[target] >= strong || (lateGame && score[target] >= 1.5))) return { type: 'callMeeting' };
       }
       return { type: 'roll' };
     }
@@ -154,13 +184,14 @@ export function botDecide(view, { rand = Math.random, level = 'normal' } = {}) {
         const slot = mine.built[c.cat];
         const slotGood = slot && parseCard(slot.card).good;
         if (traitor) {
-          if (!c.good && (!slot || slotGood)) return { type: 'implement', card: id };
-          if (c.good && !slot && view.round <= 4 && rand() < 0.35) return { type: 'implement', card: id };
+          if (!c.good && (!slot || slotGood) && traitorBuildsBad(view, me, mine, L)) return { type: 'implement', card: id };
+          if (c.good && !slot && (L.hold ? true : view.round <= 4 && rand() < 0.35)) return { type: 'implement', card: id }; // cover
         } else {
           if (c.good && (!slot || !slotGood)) return { type: 'implement', card: id };
           const handFull = me.hand.length >= RULES.handLimit;
           const traitorGone = view.players.some((p) => p.out);
-          if (!c.good && !slot && (traitorGone || ((view.round >= 5 || handFull) && rand() < 0.5))) return { type: 'implement', card: id };
+          const early = view.round >= 3 && rand() < L.noise;
+          if (!c.good && !slot && (traitorGone || early || ((view.round >= 5 || handFull) && rand() < 0.5))) return { type: 'implement', card: id };
         }
       }
       // 2. one action
@@ -191,7 +222,7 @@ export function botDecide(view, { rand = Math.random, level = 'normal' } = {}) {
       if (last && last.round === view.round && t.actionUsed && rand() < 0.85 &&
           !myClaims.some((e) => e.p.target === last.target && e.p.cat === last.cat && e.r === view.round)) {
         let good = parseCard(last.card).good;
-        if (traitor && good && rand() < 0.5) good = false;
+        if (traitor && good && rand() < L.lie && (!L.smartLies || safeToFrame(view, last))) good = false;
         return { type: 'claim', target: last.target, cat: last.cat, good };
       }
       return { type: 'endTurn' };
