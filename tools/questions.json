@@ -1,0 +1,726 @@
+{
+ "general": [
+  {
+   "no": 1,
+   "q": "Splitting a heavy nucleus into smaller nuclei releases energy. This is called:",
+   "options": [
+    "Fusion",
+    "Fission",
+    "Ionisation",
+    "Beta decay"
+   ],
+   "answer": 1,
+   "explain": "In fission, a heavy nucleus splits into smaller nuclei. The total mass of the products is slightly less than the original nucleus — this missing mass is converted to energy (E=mc²), which is why fission releases energy."
+  },
+  {
+   "no": 2,
+   "q": "Which process powers the Sun?",
+   "options": [
+    "Nuclear fission",
+    "Burning of gas",
+    "Radioactive decay of uranium",
+    "Nuclear fusion"
+   ],
+   "answer": 3,
+   "explain": "The Sun fuses hydrogen nuclei into helium. This releases energy because the resulting helium nucleus has slightly less mass than the hydrogen nuclei that formed it — the mass difference appears as energy."
+  },
+  {
+   "no": 3,
+   "q": "Which isotope is most commonly split to release energy in reactors?",
+   "options": [
+    "Uranium-235",
+    "Uranium-238",
+    "Carbon-14",
+    "Cobalt-60"
+   ],
+   "answer": 0,
+   "explain": "U-235 is fissile: it can split when struck by a slow (thermal) neutron. U-238 mostly captures neutrons without splitting, so reactors rely on U-235 to sustain the chain reaction and release energy."
+  },
+  {
+   "no": 4,
+   "q": "Which of these radiations is the most penetrating?",
+   "options": [
+    "Alpha",
+    "Beta",
+    "Gamma",
+    "Ultraviolet light"
+   ],
+   "answer": 2,
+   "explain": "Gamma rays are electromagnetic radiation — no mass, no charge. Because they don't interact electrically with matter, they pass through much further than alpha or beta before being absorbed, making them the most penetrating."
+  },
+  {
+   "no": 5,
+   "q": "Which radiation can be stopped by a sheet of paper?",
+   "options": [
+    "Beta",
+    "Gamma",
+    "Alpha",
+    "X-rays"
+   ],
+   "answer": 2,
+   "explain": "Alpha particles are heavy and carry a +2 charge, so they interact strongly with matter and lose energy quickly. A sheet of paper (or dead skin) provides enough material to stop them."
+  },
+  {
+   "no": 6,
+   "q": "Which of these is the best shield against gamma rays?",
+   "options": [
+    "Thick lead",
+    "Thin aluminium foil",
+    "Cardboard",
+    "A plastic sheet"
+   ],
+   "answer": 0,
+   "explain": "Gamma attenuation depends on the density and atomic number of the shield. Lead is dense with a high atomic number, so it has many electrons per unit volume — increasing the chance of photoelectric absorption and Compton scattering that stop gamma rays."
+  },
+  {
+   "no": 7,
+   "q": "After 2 half-lives, how much of a radioactive sample is left?",
+   "options": [
+    "50%",
+    "0%",
+    "75%",
+    "25%"
+   ],
+   "answer": 3,
+   "explain": "Each half-life reduces the remaining radioactive sample by half. After 1 half-life: 50% remains. After 2 half-lives: 50% ÷ 2 = 25% remains."
+  },
+  {
+   "no": 8,
+   "q": "Which unit measures the health effect of radiation on people?",
+   "options": [
+    "Becquerel",
+    "Sievert",
+    "Tesla",
+    "Hertz"
+   ],
+   "answer": 1,
+   "explain": "Becquerel measures radioactivity (decays per second). Sievert measures the biological effect of that radiation on the human body, accounting for the type of radiation and tissue sensitivity — so it's the correct unit for health effects."
+  },
+  {
+   "no": 9,
+   "q": "What is the name of Malaysia's research reactor in Bangi?",
+   "options": [
+    "Tun Razak Reactor",
+    "Bangi Atomic Pile",
+    "PETRA-1",
+    "TRIGA PUSPATI (RTP)"
+   ],
+   "answer": 3,
+   "explain": "Malaysia's only research reactor is the TRIGA PUSPATI Reactor (RTP), located at Nuclear Malaysia in Bangi. It is a TRIGA-type reactor used for research, training, and isotope production."
+  },
+  {
+   "no": 10,
+   "q": "What does Jabatan Tenaga Atom (JTA) do?",
+   "options": [
+    "Generates nuclear electricity",
+    "Regulates atomic energy activities and issues licences",
+    "Runs the research reactor",
+    "Treats cancer patients"
+   ],
+   "answer": 1,
+   "explain": "JTA (Jabatan Tenaga Atom) is Malaysia's nuclear regulator. Its role is to regulate atomic energy activities, issue licences, and enforce Act 304 — not to generate electricity or run reactors."
+  },
+  {
+   "no": 11,
+   "q": "Which Malaysian agency does nuclear research and runs the research reactor?",
+   "options": [
+    "Jabatan Tenaga Atom (JTA)",
+    "Tenaga Nasional",
+    "Nuclear Malaysia (Malaysian Nuclear Agency)",
+    "Petronas"
+   ],
+   "answer": 2,
+   "explain": "Nuclear Malaysia is the agency that conducts nuclear research and operates the TRIGA PUSPATI Reactor. JTA regulates; Nuclear Malaysia researches and runs the reactor."
+  },
+  {
+   "no": 12,
+   "q": "In the Sterile Insect Technique (SIT), what is released into the wild?",
+   "options": [
+    "Sterilised male insects",
+    "Sterilised female insects only",
+    "Radioactive insects",
+    "Pesticide"
+   ],
+   "answer": 0,
+   "explain": "In SIT, mass-reared male insects are sterilised and released. They mate with wild females, but no offspring are produced — so the pest population shrinks over time."
+  },
+  {
+   "no": 13,
+   "q": "How are insects made sterile for SIT?",
+   "options": [
+    "With radiation, such as gamma rays",
+    "With a chemical spray",
+    "With heat",
+    "By freezing them"
+   ],
+   "answer": 0,
+   "explain": "Insects are sterilised by exposing them to ionising radiation (gamma rays or X-rays). The radiation damages their reproductive cells so they cannot produce viable offspring."
+  },
+  {
+   "no": 14,
+   "q": "Which radioactive metal is used in cancer treatment machines?",
+   "options": [
+    "Lead-208",
+    "Sodium-23",
+    "Cobalt-60",
+    "Iron-56"
+   ],
+   "answer": 2,
+   "explain": "Cobalt-60 is a gamma-emitting radioisotope used in radiotherapy machines. Its gamma rays are directed at tumours to destroy cancer cells while minimising damage to surrounding tissue."
+  },
+  {
+   "no": 15,
+   "q": "Which isotope is most widely used in diagnostic medical scans?",
+   "options": [
+    "Uranium-238",
+    "Technetium-99m",
+    "Carbon-12",
+    "Plutonium-239"
+   ],
+   "answer": 1,
+   "explain": "Tc-99m is the most widely used diagnostic radioisotope because it emits gamma rays suitable for imaging, has a short half-life (~6 hours), and can be attached to many different tracers for scanning different organs."
+  },
+  {
+   "no": 16,
+   "q": "What is the Malaysian law for atomic energy licensing called?",
+   "options": [
+    "Act 403",
+    "Act 340",
+    "Act 134",
+    "Act 304"
+   ],
+   "answer": 3,
+   "explain": "Malaysia's atomic energy activities are governed by Act 304 (Atomic Energy Licensing Act 1984). It establishes JTA's licensing and enforcement powers over radioactive materials and nuclear activities."
+  },
+  {
+   "no": 17,
+   "q": "Gamma irradiation of food mainly:",
+   "options": [
+    "Makes the food radioactive for a week",
+    "Kills bacteria and pests without making the food radioactive",
+    "Adds extra vitamins",
+    "Cooks the food fully"
+   ],
+   "answer": 1,
+   "explain": "Gamma irradiation kills bacteria and pests by damaging their DNA. The gamma rays pass through the food without leaving any radioactivity behind — the food itself never becomes radioactive."
+  },
+  {
+   "no": 18,
+   "q": "Which Malaysian plant uses cobalt-60 to irradiate medical products and food?",
+   "options": [
+    "SINAGAMA",
+    "ALURTRON",
+    "Gamma Greenhouse",
+    "TRIGA PUSPATI"
+   ],
+   "answer": 0,
+   "explain": "SINAGAMA is the cobalt-60 irradiation facility at Nuclear Malaysia. It is used to sterilise medical products and irradiate food."
+  },
+  {
+   "no": 19,
+   "q": "What is the Gamma Greenhouse at Nuclear Malaysia used for?",
+   "options": [
+    "Irradiating food",
+    "Treating cancer",
+    "Storing waste",
+    "Growing plants under low-dose radiation to create new varieties"
+   ],
+   "answer": 3,
+   "explain": "The Gamma Greenhouse exposes plants to low-dose radiation. This induces genetic mutations, and some mutations produce useful new traits — leading to new plant varieties."
+  },
+  {
+   "no": 20,
+   "q": "What does ALARA stand for?",
+   "options": [
+    "As Long As Radiation Allowed",
+    "Always Limit And Reduce Activity",
+    "As Low As Reasonably Achievable",
+    "Any Level Allowed, Radiation Accepted"
+   ],
+   "answer": 2,
+   "explain": "ALARA requires that radiation doses be kept as low as reasonably achievable, considering economic and social factors — not just below a legal limit, but minimised further where practical."
+  },
+  {
+   "no": 21,
+   "q": "What does a dosimeter measure?",
+   "options": [
+    "Temperature",
+    "Heart rate",
+    "The radiation dose the wearer has received",
+    "Air quality"
+   ],
+   "answer": 2,
+   "explain": "A dosimeter is worn by radiation workers to measure the accumulated radiation dose they have received over a period. It helps ensure doses stay within safe limits."
+  },
+  {
+   "no": 22,
+   "q": "If you stand twice as far from a small radiation source, the dose becomes about:",
+   "options": [
+    "Half",
+    "The same",
+    "One eighth",
+    "One quarter"
+   ],
+   "answer": 3,
+   "explain": "Radiation dose follows the inverse-square law: doubling the distance from a point source reduces the dose rate to 1/(2²) = 1/4 of the original."
+  },
+  {
+   "no": 23,
+   "q": "What do control rods do inside a reactor?",
+   "options": [
+    "Absorb neutrons to control the chain reaction",
+    "Produce the steam",
+    "Carry the electricity",
+    "Hold the fuel in place"
+   ],
+   "answer": 0,
+   "explain": "Control rods are made of neutron-absorbing materials (like boron or cadmium). Inserting them absorbs neutrons, slowing or stopping the chain reaction —inserting them reduces power, withdrawing them increases it"
+  },
+  {
+   "no": 24,
+   "q": "What does a moderator do inside a reactor?",
+   "options": [
+    "Speeds up neutrons",
+    "Slows down neutrons",
+    "Stores the waste",
+    "Makes the steam"
+   ],
+   "answer": 1,
+   "explain": "A moderator (like water or graphite) slows fast neutrons to thermal speeds. Slow neutrons are much more likely to cause fission in U-235, so moderating them sustains the chain reaction."
+  },
+  {
+   "no": 25,
+   "q": "Who discovered radioactivity in 1896?",
+   "options": [
+    "Henri Becquerel",
+    "Ernest Rutherford",
+    "Enrico Fermi",
+    "Lise Meitner"
+   ],
+   "answer": 0,
+   "explain": "In 1896, Henri Becquerel discovered that uranium salts emitted penetrating rays without any external energy source — the first observation of radioactivity."
+  },
+  {
+   "no": 26,
+   "q": "Who discovered radium and polonium?",
+   "options": [
+    "Becquerel and Rutherford",
+    "Fermi and Bohr",
+    "Marie and Pierre Curie",
+    "Hahn and Meitner"
+   ],
+   "answer": 2,
+   "explain": "Marie and Pierre Curie processed tonnes of pitchblende ore and isolated two new radioactive elements: polonium and radium. This confirmed and extended Becquerel's discovery."
+  },
+  {
+   "no": 27,
+   "q": "Who led the first self-sustaining nuclear chain reaction in 1942?",
+   "options": [
+    "Albert Einstein",
+    "Niels Bohr",
+    "Marie Curie",
+    "Enrico Fermi"
+   ],
+   "answer": 3,
+   "explain": "Enrico Fermi led the team that achieved the first self-sustaining nuclear chain reaction in 1942, at Chicago Pile-1 — proving controlled nuclear fission was possible."
+  },
+  {
+   "no": 28,
+   "q": "What does the IAEA mainly promote?",
+   "options": [
+    "Building nuclear weapons",
+    "Safe and peaceful use of nuclear technology",
+    "Selling uranium",
+    "Space travel"
+   ],
+   "answer": 1,
+   "explain": "The IAEA's mandate is to promote the safe, secure, and peaceful use of nuclear technology — while discouraging its military use. It also sets international safety standards."
+  },
+  {
+   "no": 29,
+   "q": "Which is the biggest natural source of radiation for most people?",
+   "options": [
+    "Cosmic rays from space",
+    "Food and drink",
+    "Mobile phones",
+    "Radon gas"
+   ],
+   "answer": 3,
+   "explain": "Radon is a naturally occurring radioactive gas that seeps from soil and rock into buildings. It is the largest single source of natural radiation exposure for most people — far more than cosmic rays or food."
+  },
+  {
+   "no": 30,
+   "q": "Which radioactive material is found in many household smoke detectors?",
+   "options": [
+    "Americium-241",
+    "Uranium-235",
+    "Cobalt-60",
+    "Strontium-90"
+   ],
+   "answer": 0,
+   "explain": "Americium-241 is an alpha emitter used in ionisation smoke detectors. Its alpha particles ionise air inside the detector; smoke disrupts this current and triggers the alarm."
+  }
+ ],
+ "incident": [
+  {
+   "no": 1,
+   "q": "What was the main cause of the Chernobyl accident?",
+   "options": [
+    "A major earthquake",
+    "A flawed reactor design and operators breaking safety rules during a test",
+    "A tsunami hitting the plant",
+    "A terrorist attack"
+   ],
+   "answer": 1,
+   "explain": "Chernobyl's RBMK reactor had a positive void coefficient and graphite-tipped control rods. Operators disabled safety systems during a test, causing an uncontrolled power surge and explosion."
+  },
+  {
+   "no": 2,
+   "q": "What was the major reason for the Fukushima accident?",
+   "options": [
+    "A reactor test that went wrong",
+    "A terrorist attack",
+    "A fire in the turbine hall",
+    "A tsunami knocked out power and cooling, and the plant was not prepared for it"
+   ],
+   "answer": 3,
+   "explain": "The tsunami flooded the backup diesel generators and switchgear, causing a station blackout. Without power, cooling was lost, leading to core meltdowns and hydrogen explosions."
+  },
+  {
+   "no": 3,
+   "q": "What was the main cause of the Three Mile Island accident?",
+   "options": [
+    "A large earthquake",
+    "Equipment failure made worse by unclear instruments and operator confusion",
+    "A plane crash",
+    "Sabotage by workers"
+   ],
+   "answer": 1,
+   "explain": "A stuck-open relief valve drained coolant, but ambiguous instruments misled operators into reducing cooling flow. This turned a minor malfunction into a partial core melt."
+  },
+  {
+   "no": 4,
+   "q": "What was the main cause of the Goiania accident in Brazil?",
+   "options": [
+    "A leak from a power plant",
+    "A transport crash",
+    "An abandoned radiotherapy source was left unsecured and people opened it",
+    "A laboratory experiment"
+   ],
+   "answer": 2,
+   "explain": "A forgotten caesium-137 source was scavenged from an abandoned clinic. People who opened it spread radioactive powder, causing deaths and widespread contamination."
+  },
+  {
+   "no": 5,
+   "q": "What do many past nuclear accidents have in common?",
+   "options": [
+    "Human and organisational failures, such as a weak safety culture",
+    "Only natural disasters",
+    "Only terrorism",
+    "Only old buildings"
+   ],
+   "answer": 0,
+   "explain": "Investigations of Chernobyl, Fukushima, TMI, and Goiânia all found that human and organisational failures — not just technical faults — were root causes."
+  },
+  {
+   "no": 6,
+   "q": "According to international (IAEA) emergency planning guidance, how far from a large nuclear power plant should the zone for urgent protective actions, such as evacuation, extend?",
+   "options": [
+    "About 15 to 30 km",
+    "About 1 to 2 km",
+    "About 500 km",
+    "About 1000 km"
+   ],
+   "answer": 0,
+   "explain": "IAEA guidance defines the Urgent Protective Action Planning Zone (UPZ) as approximately 15–30 km. Within this zone, urgent protective actions like evacuation are planned based on real-time monitoring."
+  },
+  {
+   "no": 7,
+   "q": "If a nuclear incident happens, what should be done first?",
+   "options": [
+    "Wait to see if it gets worse",
+    "Keep it secret to avoid panic",
+    "Raise the alarm, protect people and follow the emergency plan",
+    "Clean up before telling anyone"
+   ],
+   "answer": 2,
+   "explain": "Immediate alarm, protection of people (sheltering or evacuation), and activating the emergency plan are the first steps — delay increases exposure risk."
+  },
+  {
+   "no": 8,
+   "q": "After the Fukushima accident, what did the government do to protect residents?",
+   "options": [
+    "Told everyone to stay and keep working",
+    "Ordered evacuation and set up restricted zones around the plant",
+    "Gave no warning",
+    "Closed only the airport"
+   ],
+   "answer": 1,
+   "explain": "Japan ordered evacuation within 20 km and later established restricted zones. Residents were relocated, and food and water restrictions were enforced to reduce exposure."
+  },
+  {
+   "no": 9,
+   "q": "After a nuclear disaster, how does a government protect the public's food and water?",
+   "options": [
+    "Ignore food testing",
+    "Tell people to eat local produce straight away",
+    "Test only imported food",
+    "Test them and restrict anything that is contaminated"
+   ],
+   "answer": 3,
+   "explain": "After a release, governments test food, milk, and water for radionuclides like I-131 and Cs-137. Contaminated products are removed from the market to prevent internal exposure."
+  },
+  {
+   "no": 10,
+   "q": "What long-term response is expected from a government after a nuclear disaster?",
+   "options": [
+    "Forget about the area",
+    "Clean-up (decontamination) and health monitoring of affected people",
+    "Reopen the area immediately without checks",
+    "Stop all communication"
+   ],
+   "answer": 1,
+   "explain": "Long-term responses include removing contaminated soil, decontaminating buildings and roads, and monitoring the health of affected populations (e.g., thyroid screening)."
+  },
+  {
+   "no": 11,
+   "q": "What does 'shelter in place' mean?",
+   "options": [
+    "Stay indoors, close windows and doors, and listen to officials",
+    "Run to the border",
+    "Open all the windows",
+    "Drive to the sea"
+   ],
+   "answer": 0,
+   "explain": "Sheltering in place reduces exposure by keeping radioactive material outside. Closing windows and doors limits airflow, while official monitoring tells you when it's safe to leave."
+  },
+  {
+   "no": 12,
+   "q": "Officials order an evacuation. What should you do?",
+   "options": [
+    "Stay home to guard your things",
+    "Drive towards the plant to see",
+    "Wait a few days to decide",
+    "Leave quickly by the route the officials advise"
+   ],
+   "answer": 3,
+   "explain": "Evacuation routes are chosen to avoid contaminated areas and traffic congestion. Following official routes reduces exposure and helps authorities manage the evacuation."
+  },
+  {
+   "no": 13,
+   "q": "When should iodine tablets be taken?",
+   "options": [
+    "Every day as a vitamin",
+    "After eating any irradiated food",
+    "Only when authorities advise, to protect the thyroid",
+    "Never, because they do nothing"
+   ],
+   "answer": 2,
+   "explain": "KI saturates the thyroid with stable iodine, blocking uptake of radioactive I-131. It should only be taken on official advice — unnecessary use can cause health problems."
+  },
+  {
+   "no": 14,
+   "q": "Your clothes may be contaminated with radioactive dust. What should you do?",
+   "options": [
+    "Keep wearing them",
+    "Shake them out inside the house",
+    "Remove the outer clothing and wash with soap and water",
+    "Wash them together with the family laundry"
+   ],
+   "answer": 2,
+   "explain": "Removing outer clothing eliminates up to 90% of external contamination. Washing with soap and water removes remaining radioactive particles from skin."
+  },
+  {
+   "no": 15,
+   "q": "Which international agency helps countries respond to nuclear emergencies and share information?",
+   "options": [
+    "WTO",
+    "FIFA",
+    "UNICEF",
+    "IAEA"
+   ],
+   "answer": 3,
+   "explain": "The IAEA coordinates international nuclear emergency response, operates the Incident and Emergency Centre, and facilitates information sharing between countries."
+  },
+  {
+   "no": 16,
+   "q": "What does 'defence in depth' mean?",
+   "options": [
+    "Many layers of protection, so one failure does not cause a disaster",
+    "One very thick wall only",
+    "Trusting one expert",
+    "Waiting for good luck"
+   ],
+   "answer": 0,
+   "explain": "Defence in depth uses multiple independent barriers — physical, functional, and organisational. Even if one layer fails, others prevent a major release."
+  },
+  {
+   "no": 17,
+   "q": "What does 'safety culture' mean?",
+   "options": [
+    "Speed always comes first",
+    "Everyone puts safety first, even when in a hurry",
+    "Only the boss cares about safety",
+    "Safety is only written on paper"
+   ],
+   "answer": 1,
+   "explain": "Safety culture means every individual prioritises safety over speed or convenience — not just following rules on paper, but genuinely acting safely."
+  },
+  {
+   "no": 18,
+   "q": "What is a key lesson from Chernobyl?",
+   "options": [
+    "Safety rules must never be broken, reactor designs must be safe, and information must be shared openly",
+    "Safety rules can be skipped during tests",
+    "Only machines matter, not people",
+    "Accidents cannot be prevented"
+   ],
+   "answer": 0,
+   "explain": "Chernobyl showed that ignoring safety procedures, combined with unsafe design and delayed information sharing, leads to catastrophe."
+  },
+  {
+   "no": 19,
+   "q": "What is a key lesson from Fukushima?",
+   "options": [
+    "Keep backup generators in the basement",
+    "Natural disasters never affect nuclear plants",
+    "Protect plants against extreme natural events, including keeping backup power safe from floods",
+    "Cooling systems are not important"
+   ],
+   "answer": 2,
+   "explain": "Fukushima showed that design assumptions must account for extreme external events. Backup power must be elevated or sealed against flooding."
+  },
+  {
+   "no": 20,
+   "q": "What did the Three Mile Island accident lead to?",
+   "options": [
+    "Removal of all safety systems",
+    "A ban on all research",
+    "Fewer inspections",
+    "Better operator training and clearer control room instruments"
+   ],
+   "answer": 3,
+   "explain": "TMI prompted reforms: better operator training, clearer instruments, and the creation of INPO to improve nuclear plant operations."
+  },
+  {
+   "no": 21,
+   "q": "What lesson does the Goiania accident teach us?",
+   "options": [
+    "Old sources can be thrown in the rubbish",
+    "Radioactive sources must be kept locked up and tracked",
+    "Scrap metal dealers can handle them",
+    "They are harmless once old"
+   ],
+   "answer": 1,
+   "explain": "Goiânia showed that orphan sources must be registered, secured, and tracked throughout their lifecycle until proper disposal."
+  },
+  {
+   "no": 22,
+   "q": "What is an 'orphan source'?",
+   "options": [
+    "A lonely reactor",
+    "A spare battery",
+    "A reactor with no operator",
+    "A radioactive item that was lost or abandoned"
+   ],
+   "answer": 3,
+   "explain": "An orphan source is a radioactive source not under regulatory control — lost, stolen, abandoned, or never registered. It poses serious safety and security risks."
+  },
+  {
+   "no": 23,
+   "q": "You find a strange metal object with a radiation sign. What do you do?",
+   "options": [
+    "Do not touch it, stay away and tell the authorities",
+    "Pick it up to look",
+    "Take it home",
+    "Scratch it open"
+   ],
+   "answer": 0,
+   "explain": "Never handle an unknown radioactive object. Maintain distance, limit exposure time, and immediately notify the authorities."
+  },
+  {
+   "no": 24,
+   "q": "What is the proper way to dispose of an old radiotherapy source, like the one in the Goiania accident?",
+   "options": [
+    "Throw it in the rubbish",
+    "Hand it back to the supplier or an authorised waste facility, under a licence",
+    "Sell it as scrap metal",
+    "Bury it in the backyard"
+   ],
+   "answer": 1,
+   "explain": "Disused sources must be returned to the supplier or transferred to a licensed radioactive waste facility — never thrown away, sold, or buried."
+  },
+  {
+   "no": 25,
+   "q": "What is the International Nuclear and Radiological Event Scale used for?",
+   "options": [
+    "To measure how hot a reactor is",
+    "To count the workers",
+    "To predict the weather",
+    "To tell the public how serious a nuclear or radiation event is, from 0 to 7"
+   ],
+   "answer": 3,
+   "explain": "INES is a communication tool. It rates events from 0 (no safety significance) to 7 (major accident) so the public and media can understand severity."
+  },
+  {
+   "no": 26,
+   "q": "On the International Nuclear and Radiological Event Scale, what does a higher number mean?",
+   "options": [
+    "A more serious event",
+    "A smaller event",
+    "A longer event",
+    "A cheaper clean-up"
+   ],
+   "answer": 0,
+   "explain": "INES is logarithmic: each level up means roughly a tenfold increase in severity. Higher numbers indicate more serious events."
+  },
+  {
+   "no": 27,
+   "q": "Which of these helps prevent nuclear accidents?",
+   "options": [
+    "Skipping inspections to save time",
+    "Removing alarms",
+    "Regular inspections, training and licensing",
+    "Hiring fewer trained staff"
+   ],
+   "answer": 2,
+   "explain": "A strong regulatory framework — inspections, operator training, and licensing — ensures compliance and prevents accidents. Skipping these increases risk."
+  },
+  {
+   "no": 28,
+   "q": "What is the job of a nuclear regulator, like JTA in Malaysia?",
+   "options": [
+    "Run the power plant",
+    "Sell radioactive materials",
+    "Make sure operators follow safety rules and enforce them",
+    "Decide hospital prices"
+   ],
+   "answer": 2,
+   "explain": "A nuclear regulator like JTA issues licences, conducts inspections, and enforces compliance with Act 304. It does not run the plant or sell materials."
+  },
+  {
+   "no": 29,
+   "q": "Before a hospital can use a radiation machine, what must be ready?",
+   "options": [
+    "A licence, trained staff and safety checks",
+    "Only a ribbon cutting",
+    "Only the machine",
+    "Only advertising"
+   ],
+   "answer": 0,
+   "explain": "Under Act 304 and its regulations, a facility must hold a licence, have qualified staff, and pass safety checks before operating radiation equipment."
+  },
+  {
+   "no": 30,
+   "q": "Why is it important to tell the public the truth quickly during an incident?",
+   "options": [
+    "To avoid any questions",
+    "So the news ends sooner",
+    "It is not important",
+    "So people can protect themselves and trust the authorities"
+   ],
+   "answer": 3,
+   "explain": "Timely, transparent communication enables protective actions (sheltering, evacuation, KI) and preserves public trust — both critical for effective emergency response."
+  }
+ ]
+}

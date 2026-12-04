@@ -1,0 +1,18 @@
+{
+  "name": "act304",
+  "version": "0.1.0",
+  "description": "ACT 304 — a psychological strategy board game about building safe nuclear medicine facilities.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "socket.io": "^4.8.3"
+  }
+}
