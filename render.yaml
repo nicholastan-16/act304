@@ -1,0 +1,12 @@
+# Render Blueprint: New -> Blueprint, pick this repository, Apply.
+services:
+  - type: web
+    name: act304
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

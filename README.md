@@ -25,12 +25,14 @@ To play with others on the same Wi-Fi, they open `http://<your-computer-IP>:3000
 
 ## Deploy 部署 (free options)
 
-The app is one small Node process (no database), so any Node host works. On **Render** for example:
+The app is one small Node process (no database), so any Node host works. On **Render** (free):
 
-1. Push this folder to a GitHub repository.
-2. On render.com, choose **New → Web Service** and pick the repository.
-3. Use build command `npm install` and start command `npm start`. Render sets `PORT` itself.
-4. Share the `https://….onrender.com` address.
+1. Sign in at render.com with GitHub and allow it to see this repository.
+2. Choose **New → Blueprint**, pick this repository, and click **Apply**. `render.yaml` sets everything up.
+   (Or **New → Web Service**: build `npm install`, start `npm start`, plan Free.)
+3. Wait for the deploy to finish, then share the `https://….onrender.com` address.
+
+Each push to `main` redeploys automatically.
 
 Notes: rooms live in memory, so a restart ends any running games. Free hosts also sleep when idle, so the first visit after a while can take about 30 seconds to wake the server.
 
