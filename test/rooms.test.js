@@ -31,6 +31,8 @@ test('rooms: actions are sanitized and checked per player', () => {
   for (let i = 2; i <= 4; i++) rm.join(code, TK(i), 'P' + i);
   rm.start(code, TK(1));
   const room = rm.rooms.get(code);
+  assert.equal(rm.act(code, TK(1), { type: 'roll' }).ok, false, 'opening swap comes first');
+  for (let i = 1; i <= 4; i++) assert.ok(rm.act(code, TK(i), { type: 'mulligan', cards: [] }).ok);
   const cur = room.game.players[room.game.turn.seat];
   const curTok = room.members.find((m) => m.id === cur.id).token;
   const other = room.members.find((m) => m.id !== cur.id).token;
@@ -53,7 +55,7 @@ test('rooms: chat is trimmed and limited', () => {
 });
 
 test('rooms: a game with one idle human and three bots runs to the end on timers', async () => {
-  const fast = { roll: 5, question: 5, qresult: 5, support: 5, main: 5, trade: 5, discard: 5, discuss: 5, vote: 5, result: 5 };
+  const fast = { mulligan: 5, roll: 5, question: 5, qresult: 5, support: 5, main: 5, trade: 5, discard: 5, discuss: 5, vote: 5, result: 5 };
   const rm = new RoomManager({ botDelay: () => 0, timers: fast });
   const { code } = rm.create(TK(1), 'Idle');
   for (let i = 0; i < 3; i++) rm.addBot(code, TK(1));

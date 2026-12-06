@@ -5,6 +5,9 @@ import { botDecide } from '../shared/bots.js';
 import { BOARD, ALL_CARDS, TIMERS, CATS } from '../shared/rules.js';
 import { QUESTIONS } from '../shared/content.js';
 
+// Everyone keeps their starting hand, so round 1 begins.
+const ready = (s) => { for (const p of s.players) applyAction(s, p.id, { type: 'mulligan', cards: [] }, 0); return s; };
+
 const players = () => [1, 2, 3, 4].map((i) => ({ id: `p${i}`, name: `P${i}`, bot: true }));
 
 function mulberry(seed) {
@@ -41,7 +44,7 @@ export function playGame(seed, { level = 'normal', withTimeouts = true } = {}) {
       const a = botDecide(v, { rand, level });
       if (!a) continue;
       const r = applyAction(s, id, a, now);
-      assert.ok(r.ok, `bot action refused: ${JSON.stringify(a)} -> ${r.error} at step ${s.turn.step}`);
+      assert.ok(r.ok, `bot action refused: ${JSON.stringify(a)} -> ${r.error} at step ${s.turn?.step ?? 'setup'}`);
       acted = true;
       break;
     }
@@ -80,7 +83,7 @@ test('content is complete', () => {
 });
 
 test('setup deals secret roles, tasks and 4 cards each', () => {
-  const s = createGame({ players: players(), seed: 7, now: 0 });
+  const s = ready(createGame({ players: players(), seed: 7, now: 0 }));
   assert.equal(s.players.filter((p) => p.identity === 'bad').length, 1);
   assert.deepEqual(s.players.map((p) => p.task).sort(), [1, 2, 3, 4]);
   for (const p of s.players) assert.equal(p.hand.length, 4);
@@ -88,7 +91,7 @@ test('setup deals secret roles, tasks and 4 cards each', () => {
 });
 
 test('views never leak hidden information', () => {
-  const s = createGame({ players: players(), seed: 11, now: 0 });
+  const s = ready(createGame({ players: players(), seed: 11, now: 0 }));
   const v = getView(s, 'p1');
   const json = JSON.stringify(v);
   for (const p of s.players.slice(1)) {
@@ -103,7 +106,7 @@ test('views never leak hidden information', () => {
 
 test('question answer hidden until answered', () => {
   for (let seed = 1; seed < 200; seed++) {
-    const s = createGame({ players: players(), seed, now: 0 });
+    const s = ready(createGame({ players: players(), seed, now: 0 }));
     const p = s.players[s.turn.seat];
     applyAction(s, p.id, { type: 'roll' }, 0);
     if (s.turn.step !== 'question') continue;
@@ -120,7 +123,7 @@ test('question answer hidden until answered', () => {
 });
 
 test('implement rules: own projects only, replace other version', () => {
-  const s = createGame({ players: players(), seed: 3, now: 0 });
+  const s = ready(createGame({ players: players(), seed: 3, now: 0 }));
   const p = s.players[s.turn.seat];
   s.turn.step = 'main';
   const mineG = `${p.task}SG`, mineB = `${p.task}SB`;
@@ -134,7 +137,7 @@ test('implement rules: own projects only, replace other version', () => {
 });
 
 test('vote threshold is a majority of eligible voters', () => {
-  const s = createGame({ players: players(), seed: 5, now: 0 });
+  const s = ready(createGame({ players: players(), seed: 5, now: 0 }));
   const bad = s.players.find((p) => p.identity === 'bad');
   const goods = s.players.filter((p) => p.identity === 'good');
   // first meeting: Good players wrongly vote out goods[0]
@@ -166,7 +169,7 @@ test('vote threshold is a majority of eligible voters', () => {
 });
 
 test('two failed meetings hand the Traitor the win', () => {
-  const s = createGame({ players: players(), seed: 9, now: 0 });
+  const s = ready(createGame({ players: players(), seed: 9, now: 0 }));
   for (let k = 0; k < 2; k++) {
     const caller = s.players[s.turn.seat];
     assert.ok(applyAction(s, caller.id, { type: 'callMeeting' }, 0).ok);
@@ -207,4 +210,23 @@ test('timeouts keep an idle game moving', () => {
     if (s.meeting && s.meeting.phase === 'result') { now += TIMERS.result; tick(s, now); }
   }
   assert.ok(s.winner, 'idle game should end (trust collapse or round limit)');
+});
+
+test('opening swap: any cards go under the deck, same number drawn, once each', () => {
+  const s = createGame({ players: players(), seed: 31, now: 0 });
+  assert.equal(s.turn, null);
+  assert.deepEqual(waitingOn(s).length, 4);
+  const p = s.players[0];
+  const give = p.hand.slice(0, 3);
+  const top = s.deck.slice(-3).reverse();
+  assert.ok(applyAction(s, p.id, { type: 'mulligan', cards: give }, 0).ok);
+  assert.equal(p.hand.length, 4);
+  assert.deepEqual(p.hand.slice(1), top);
+  assert.deepEqual(s.deck.slice(0, 3), give);
+  assert.equal(applyAction(s, p.id, { type: 'mulligan', cards: [] }, 0).ok, false, 'only once');
+  assert.equal(applyAction(s, s.players[1].id, { type: 'mulligan', cards: ['9ZZ'] }, 0).ok, false, 'must own the cards');
+  assert.equal(applyAction(s, s.players[1].id, { type: 'roll' }, 0).ok, false, 'no turns before everyone chose');
+  for (const q of s.players.slice(1)) applyAction(s, q.id, { type: 'mulligan', cards: [] }, 0);
+  assert.equal(s.turn.step, 'roll');
+  assert.equal(cardCount(s), 32);
 });

@@ -312,6 +312,14 @@ function meetingHtml(v) {
 function actionHtml(v) {
   if (v.winner) return `<h3>${esc(t(v.winner.side === 'good' ? 'winGood' : v.winner.side === 'bad' ? 'winBad' : 'winNone'))}</h3><button class="btn" data-act="openEnd">${esc(t('reveal'))}</button>`;
   if (v.meeting) return meetingHtml(v);
+  if (v.setup) {
+    const done = v.setup.done.includes(v.me.id);
+    const n = S.ui.discard.length;
+    return `<h3>${esc(t('mullTitle'))}${timerHtml(v.setup.deadline)}</h3>
+      ${done ? `<p>${esc(t('mullWait', { n: v.setup.done.length }))}</p>` : `<p>${esc(t('mullHelp'))}</p>
+      <div class="row"><button class="btn" data-act="mulligan">${esc(n ? t('mullSwap', { n }) : t('mullKeep'))}</button>
+      ${S.ui.peek ? '' : `<button class="btn alt on-paper" data-act="peek">${esc(t('mullPeek'))}</button>`}</div>`}`;
+  }
   const tt = v.turn;
   const curP = v.players[tt.seat];
   const mine = curP.id === v.me.id;
@@ -395,7 +403,7 @@ function dockHtml(v) {
   const task = PROJECTS.filter((p) => p.task === me.task);
   const tt = v.turn;
   const myMain = tt && !v.meeting && !v.winner && tt.step === 'main' && v.players[tt.seat].id === me.id && !S.ui.mode;
-  const mode = tt && tt.step === 'trade' && tt.trade.to === me.id ? 'back' : tt && tt.step === 'discard' && v.players[tt.seat].id === me.id ? 'discard' : 'sel';
+  const mode = v.setup && !v.setup.done.includes(me.id) ? 'discard' : tt && tt.step === 'trade' && tt.trade.to === me.id ? 'back' : tt && tt.step === 'discard' && v.players[tt.seat].id === me.id ? 'discard' : 'sel';
   const sel = S.ui.sel;
   let selBar = '';
   if (sel && mode === 'sel' && me.hand.includes(sel)) {
@@ -572,7 +580,7 @@ function renderGame(v) {
   region('r-centre', centreHtml(v));
   region('r-opps', oppsHtml(v));
   // A new step slides in, after any pawn movement still on its way.
-  const stepKey = v.winner ? 'over' : v.meeting ? `m${v.meetingsUsed}-${v.meeting.phase}` : `${v.round}-${v.turn.seat}-${v.turn.step}`;
+  const stepKey = v.winner ? 'over' : v.setup ? `setup-${v.setup.done.includes(v.me.id)}` : v.meeting ? `m${v.meetingsUsed}-${v.meeting.phase}` : `${v.round}-${v.turn.seat}-${v.turn.step}`;
   if (region('r-action', actionHtml(v)) && stepKey !== FX.stepKey) {
     FX.stepKey = stepKey;
     const a = document.getElementById('r-action');
@@ -655,7 +663,7 @@ function onView(v) {
   }
   if (v.turn && v.turn.step !== 'main' && S.ui.mode) S.ui.mode = null;
   if (!(v.turn && v.turn.step === 'trade')) S.ui.back = null;
-  if (!(v.turn && v.turn.step === 'discard')) S.ui.discard = [];
+  if (!(v.turn && v.turn.step === 'discard') && !(v.setup && !v.setup.done.includes(v.me.id))) S.ui.discard = [];
   if (S.ui.sel && !v.me.hand.includes(S.ui.sel)) S.ui.sel = null;
   if (v.meeting && S.tr && S.tr.kind === 'online' && (!S.view || !S.view.meeting)) { S.ui.tab = 'chat'; S.unread = 0; }
   if (!v.meeting && S.view && S.view.meeting && S.ui.tab === 'chat') S.ui.tab = 'log';
@@ -686,7 +694,7 @@ function scheduleFx(prev, v, rects) {
     FX.logN = lastN;
     FX.clock = Date.now();
     FX.stepKey = null;
-    if (v.waitingOn.includes(v.me.id) && !v.winner) later(400, () => { play('yourTurn'); banner(t('yourTurn'), { tone: 'orange', ms: 1100 }); });
+    if (v.waitingOn.includes(v.me.id) && !v.winner) later(400, () => { play('yourTurn'); banner(t(v.setup ? 'mullTitle' : 'yourTurn'), { tone: 'orange', ms: 1100 }); });
     return;
   }
   const fresh = v.log.filter((e) => e.n > FX.logN);
@@ -955,6 +963,7 @@ const H = {
     send({ type: 'discard', cards: S.ui.discard });
   },
   roll() { send({ type: 'roll' }); },
+  mulligan() { const cards = [...S.ui.discard]; S.ui.discard = []; send({ type: 'mulligan', cards }); },
   callMeeting() { send({ type: 'callMeeting' }); },
   answer(d) { send({ type: 'answer', choice: Number(d.i) }); },
   continue() { send({ type: 'continue' }); },

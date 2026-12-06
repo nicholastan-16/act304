@@ -109,6 +109,12 @@ export function botDecide(view, { rand = Math.random, level = 'normal' } = {}) {
   const others = view.players.filter((p) => p.id !== me.id && !p.out);
   const traitor = me.identity === 'bad';
 
+  // ---- opening swap: send back every card that is not for my task
+  if (view.setup) {
+    if (view.setup.done.includes(me.id)) return null;
+    return { type: 'mulligan', cards: me.hand.filter((c) => parseCard(c).task !== me.task) };
+  }
+
   // ---- meetings
   const m = view.meeting;
   if (m) {

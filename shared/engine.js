@@ -47,15 +47,6 @@ export function createGame({ players, seed = Date.now(), now = Date.now(), timer
   s.players.forEach((p, i) => (p.task = tasks[i]));
   s.deck = shuffle(s, [...ALL_CARDS]);
   for (const p of s.players) for (let k = 0; k < RULES.startHand; k++) p.hand.push(s.deck.pop());
-  if (RULES.mulligan) { // once, at the start: swap away cards that are not for your task
-    for (const p of s.players) {
-      const keep = p.hand.filter((c) => parseCard(c).task === p.task);
-      const away = p.hand.filter((c) => parseCard(c).task !== p.task);
-      p.hand = keep;
-      for (let k = 0; k < away.length; k++) p.hand.push(s.deck.pop());
-      s.deck.unshift(...away);
-    }
-  }
   if (RULES.startOwn) { // make sure each director starts with some cards for their own task
     for (const p of s.players) {
       while (p.hand.filter((c) => parseCard(c).task === p.task).length < RULES.startOwn) {
@@ -72,7 +63,10 @@ export function createGame({ players, seed = Date.now(), now = Date.now(), timer
   };
   s.firstSeat = randInt(s, 4);
   log(s, 'start', { first: s.players[s.firstSeat].id });
-  startTurn(s, s.firstSeat, now);
+  if (RULES.mulligan) { // everyone may swap starting cards once, at the same time
+    s.turn = null;
+    s.setup = { done: [], deadline: timer(s, 'mulligan', now) };
+  } else startTurn(s, s.firstSeat, now);
   return s;
 }
 
@@ -344,6 +338,22 @@ function act(s, pid, a, now) {
     return { ok: true };
   }
 
+  // ---- opening swap: choose any cards from the starting hand to put under the deck, draw as many
+  if (s.setup) {
+    if (a.type !== 'mulligan' || s.setup.done.includes(pid)) return fail('bad');
+    const cards = Array.isArray(a.cards) ? [...new Set(a.cards)] : [];
+    if (cards.some((c) => !p.hand.includes(c))) return fail('bad');
+    const fresh = [];
+    for (let k = 0; k < cards.length; k++) { const c = s.deck.pop(); if (c) fresh.push(c); }
+    p.hand = [...p.hand.filter((c) => !cards.includes(c)), ...fresh];
+    s.deck.unshift(...cards.slice(0, fresh.length));
+    p.hand.push(...cards.slice(fresh.length)); // deck ran short: keep the rest
+    log(s, 'mulligan', { player: pid, n: fresh.length });
+    s.setup.done.push(pid);
+    if (s.players.every((x) => s.setup.done.includes(x.id))) endSetup(s, now);
+    return { ok: true };
+  }
+
   // ---- meeting phase actions
   if (s.meeting) {
     const m = s.meeting;
@@ -532,8 +542,14 @@ function act(s, pid, a, now) {
 
 // ---------------------------------------------------------------- timers
 
+function endSetup(s, now) {
+  s.setup = null;
+  startTurn(s, s.firstSeat, now);
+}
+
 export function nextDeadline(s) {
   if (s.winner) return null;
+  if (s.setup) return s.setup.deadline ? { at: s.setup.deadline } : null;
   const d = s.meeting ? s.meeting.deadline : s.turn && s.turn.deadline;
   return d ? { at: d } : null;
 }
@@ -542,6 +558,12 @@ export function nextDeadline(s) {
 export function tick(s, now = Date.now()) {
   const d = nextDeadline(s);
   if (!d || now < d.at) return false;
+  if (s.setup) { // time is up: whoever has not chosen keeps their hand
+    for (const p of s.players) if (!s.setup.done.includes(p.id)) log(s, 'mulligan', { player: p.id, n: 0 });
+    endSetup(s, now);
+    s.seq++;
+    return true;
+  }
   if (s.meeting) {
     const m = s.meeting;
     if (m.phase === 'discuss') startVote(s, now);
@@ -569,6 +591,7 @@ export function tick(s, now = Date.now()) {
 // Who is the game waiting on? (used for bots and "waiting for…" UI)
 export function waitingOn(s) {
   if (s.winner) return [];
+  if (s.setup) return s.players.filter((p) => !s.setup.done.includes(p.id)).map((p) => p.id);
   if (s.meeting) {
     const m = s.meeting;
     if (m.phase === 'discuss') return active(s).filter((p) => !m.ready.includes(p.id)).map((p) => p.id);
@@ -621,7 +644,7 @@ export function getView(s, pid) {
   return {
     gid: s.gid, seq: s.seq, round: s.round, trust: s.trust, lowStreak: s.lowStreak, meetingsUsed: s.meetingsUsed,
     deckCount: s.deck.length, discardCount: s.discard.length, firstSeat: s.firstSeat,
-    winner: s.winner, players, turn: t, meeting, waitingOn: waitingOn(s),
+    winner: s.winner, players, turn: t, meeting, setup: s.setup ? { done: [...s.setup.done], deadline: s.setup.deadline } : null, waitingOn: waitingOn(s),
     me: me && {
       id: me.id, identity: me.identity, task: me.task, hand: [...me.hand], locked: [...me.locked],
       seen: deepCopy(me.seen), canVote: me.canVote, out: me.out,

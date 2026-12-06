@@ -11,6 +11,7 @@ export const RULES = {
   voteTraitor: 5,
   voteGood: -15,
   startHand: 4,
+  mulligan: true,    // once, before round 1, everyone may swap any cards from their starting hand
   handLimit: 6,
   maxMeetings: 2,
   maxRounds: 12,
@@ -18,6 +19,7 @@ export const RULES = {
 
 // Default timers in ms. `null` = no time limit for that step.
 export const TIMERS = {
+  mulligan: 45000,
   roll: 45000,
   question: 30000,
   qresult: 9000,
@@ -32,7 +34,7 @@ export const TIMERS = {
 
 // Relaxed timers for single-player: humans are never rushed, only display steps auto-advance.
 export const RELAXED_TIMERS = {
-  roll: null, question: null, qresult: null, support: null, main: null,
+  mulligan: null, roll: null, question: null, qresult: null, support: null, main: null,
   trade: null, discard: null, discuss: null, vote: null, result: null,
 };
 
