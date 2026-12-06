@@ -46,6 +46,27 @@ function cardInfo(id) {
   return { ...c, id, pn: p.name, vn, ds, purpose: p.purpose };
 }
 const catName = (c) => t('cat_' + c);
+// Cards in my hand I could implement right now, best first (a card that fills an empty slot,
+// or the version my side wants replacing the other one).
+function buildable(v) {
+  const me = v.me, mine = v.players.find((p) => p.id === me.id);
+  const wantGood = me.identity !== 'bad';
+  return me.hand.filter((id) => {
+    if (me.locked.includes(id)) return false;
+    const c = parseCard(id);
+    if (c.task !== me.task) return false;
+    const slot = mine.built[c.cat];
+    if (!slot) return true;
+    return slot.card !== id && c.good === wantGood;
+  });
+}
+// Categories of my own task that still need the right card (empty first, then the wrong version).
+function neededCats(v) {
+  const me = v.me, mine = v.players.find((p) => p.id === me.id);
+  const want = (slot) => !slot || parseCard(slot.card).good === (me.identity === 'bad');
+  const empty = CATS.filter((c) => !mine.built[c]);
+  return [...empty, ...CATS.filter((c) => mine.built[c] && want(mine.built[c]))];
+}
 const seatOf = (v, pid) => v.players.findIndex((p) => p.id === pid);
 const pname = (v, pid) => (v.players.find((p) => p.id === pid) || {}).name || '?';
 const nameB = (v) => (pid) => `<b>${esc(pname(v, pid))}</b>`;
@@ -323,13 +344,26 @@ function actionHtml(v) {
         return `${head}
           <label>${esc(t('tradeTo'))}<select id="tradeTo" data-field="trade.to">${others.map((p) => `<option value="${esc(p.id)}" ${p.id === tr.to ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
           <label>${esc(t('tradeGive'))}<select id="tradeGive" data-field="trade.give"><option value="">—</option>${v.me.hand.map((c) => `<option value="${c}" ${c === tr.give ? 'selected' : ''}>${esc(cardInfo(c).pn)} · ${esc(cardInfo(c).vn)}</option>`).join('')}</select></label>
-          <label>${esc(t('tradeAsk'))}<select id="tradeAsk" data-field="trade.request"><option value="">${esc(t('tradeAny'))}</option>${PROJECTS.map((p) => `<option value="${p.task}${p.cat}" ${`${p.task}${p.cat}` === tr.request ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+          <label>${esc(t('tradeAsk'))}<select id="tradeAsk" data-field="trade.request"><option value="">${esc(t('tradeAny'))}</option>${(() => {
+            const inHand = new Set(buildable(v).map((id) => parseCard(id).cat));
+            const need = neededCats(v).filter((c) => !inHand.has(c)).map((c) => `${v.me.task}${c}`);
+            const opt = (p, mark) => `<option value="${p.task}${p.cat}" ${`${p.task}${p.cat}` === tr.request ? 'selected' : ''}>${mark}${esc(p.name)}</option>`;
+            const mineP = PROJECTS.filter((p) => need.includes(`${p.task}${p.cat}`));
+            return `<optgroup label="${esc(t('stillNeed'))}">${mineP.map((p) => opt(p, '★ ')).join('')}</optgroup><optgroup label="${esc(t('otherProjects'))}">${PROJECTS.filter((p) => !mineP.includes(p)).map((p) => opt(p, '')).join('')}</optgroup>`;
+          })()}</select></label>
+          <p class="hint" style="margin:0">${esc(t('tradeTip'))}</p>
           <div class="row"><button class="btn" data-act="offer" ${tr.give && tr.to ? '' : 'disabled'}>${esc(t('offer'))}</button><button class="btn alt on-paper" data-act="cancelMode">${esc(t('cancel'))}</button></div>`;
       }
       const used = tt.actionUsed;
       const canVisit = !used && v.players.some((p) => p.id !== v.me.id && !p.out && CATS.some((c) => p.built[c] && !p.built[c].revealed));
       const canTrade = !used && !tt.tradeTried && v.me.hand.length > 0;
-      return `${head}${inspection}<p>${esc(t('mainHelp'))}</p>${used ? `<p class="notice">${esc(t('actionDone'))}</p>` : ''}
+      const noneOfMine = !v.me.hand.some((c) => parseCard(c).task === v.me.task && neededCats(v).includes(parseCard(c).cat));
+      const canBuild = buildable(v);
+      const buildBox = canBuild.length ? `<div class="buildnow"><b>${esc(t('canBuild', { n: canBuild.length }))}</b>${canBuild.map((id) => {
+        const i = cardInfo(id); const slot = v.players.find((p) => p.id === v.me.id).built[i.cat];
+        return `<button class="btn lime small" data-act="implement" data-card="${id}">${esc(slot ? t('replace') : t('implement'))}: ${esc(i.vn)} <span class="st ${i.good ? 'g' : 'b'}">${i.good ? 'GOOD' : 'BAD'}</span></button>`;
+      }).join('')}${v.me.identity !== 'bad' && canBuild.some((id) => !parseCard(id).good) ? `<small>${esc(t('badRisk'))}</small>` : ''}</div>` : '';
+      return `${head}${inspection}${buildBox}<p>${esc(t('mainHelp'))}</p>${used ? `<p class="notice">${esc(t('actionDone'))}</p>` : ''}${!used && canTrade && noneOfMine && neededCats(v).length ? `<p class="notice">${esc(t('tradeNudge'))}</p>` : ''}
         <div class="row"><button class="btn alt on-paper" data-act="mode" data-mode="visit" ${canVisit ? '' : 'disabled'}>${esc(t('visit'))}</button>
         <button class="btn alt on-paper" data-act="mode" data-mode="trade" ${canTrade ? '' : 'disabled'}>${esc(t('trade'))}</button>
         <button class="btn" data-act="endTurn">${esc(t('endTurn'))}</button></div>${claimHtml(v)}`;
@@ -389,7 +423,7 @@ function dockHtml(v) {
     </button>
     <button class="taskcard" data-act="peek">
       <div class="bk">TASK${peek ? ' ' + me.task : ''}</div>
-      <div class="bd">${peek ? `<ol>${task.map((p) => `<li style="border-color:var(--c${p.cat})">${esc(p.name)}</li>`).join('')}</ol>` : `<span style="color:var(--ink2)">${esc(t('tapToPeek'))}</span>`}</div>
+      <div class="bd">${peek ? `<ol>${task.map((p) => { const done = !neededCats(v).includes(p.cat); return `<li class="${done ? 'done' : ''}" style="border-color:var(--c${p.cat})">${done ? '✓ ' : ''}${esc(p.name)}</li>`; }).join('')}</ol>` : `<span style="color:var(--ink2)">${esc(t('tapToPeek'))}</span>`}</div>
     </button>
     <div class="mysite">
       <h4><span class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--p${k})"></span> ${esc(mineP.name)} · ${esc(t('yourSite'))}${mineP.complete ? ` <span class="badge lime">${esc(t('complete'))}</span>` : ''}</h4>
@@ -926,7 +960,15 @@ const H = {
   continue() { send({ type: 'continue' }); },
   keep(d) { send({ type: 'keep', card: d.card }); },
   implement(d) { send({ type: 'implement', card: d.card }).then((r) => { if (r && r.ok) S.ui.sel = null; }); },
-  mode(d) { S.ui.mode = d.mode; S.ui.sel = null; render(); },
+  mode(d) {
+    S.ui.mode = d.mode; S.ui.sel = null;
+    if (d.mode === 'trade' && S.view && !S.ui.trade.request) {
+      const inHand = new Set(buildable(S.view).map((id) => parseCard(id).cat));
+      const c = neededCats(S.view).find((x) => !inHand.has(x));
+      if (c) S.ui.trade.request = `${S.view.me.task}${c}`;
+    }
+    render();
+  },
   cancelMode() { S.ui.mode = null; render(); },
   visitSlot(d) { S.ui.mode = null; send({ type: 'visit', target: d.pid, cat: d.cat }); },
   offer() { const tr = S.ui.trade; S.ui.mode = null; send({ type: 'trade', to: tr.to, give: tr.give, request: tr.request || null }); },

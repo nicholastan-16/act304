@@ -4,6 +4,7 @@
 import { createGame, applyAction, getView, waitingOn } from '../shared/engine.js';
 import { botDecide, suspicion, BOT_LEVELS } from '../shared/bots.js';
 import { CATS, parseCard, RULES } from '../shared/rules.js';
+if (process.env.R) Object.assign(RULES, JSON.parse(process.env.R));
 
 const N = Number(process.argv[2]) || 2000;
 const LEVEL = process.argv[3] || 'normal';

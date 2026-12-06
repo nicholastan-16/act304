@@ -47,6 +47,25 @@ export function createGame({ players, seed = Date.now(), now = Date.now(), timer
   s.players.forEach((p, i) => (p.task = tasks[i]));
   s.deck = shuffle(s, [...ALL_CARDS]);
   for (const p of s.players) for (let k = 0; k < RULES.startHand; k++) p.hand.push(s.deck.pop());
+  if (RULES.mulligan) { // once, at the start: swap away cards that are not for your task
+    for (const p of s.players) {
+      const keep = p.hand.filter((c) => parseCard(c).task === p.task);
+      const away = p.hand.filter((c) => parseCard(c).task !== p.task);
+      p.hand = keep;
+      for (let k = 0; k < away.length; k++) p.hand.push(s.deck.pop());
+      s.deck.unshift(...away);
+    }
+  }
+  if (RULES.startOwn) { // make sure each director starts with some cards for their own task
+    for (const p of s.players) {
+      while (p.hand.filter((c) => parseCard(c).task === p.task).length < RULES.startOwn) {
+        const i = s.deck.findIndex((c) => parseCard(c).task === p.task);
+        const j = p.hand.findIndex((c) => parseCard(c).task !== p.task);
+        if (i < 0 || j < 0) break;
+        [s.deck[i], p.hand[j]] = [p.hand[j], s.deck[i]];
+      }
+    }
+  }
   s.qdecks = {
     general: shuffle(s, QUESTIONS.general.map((_, i) => i)),
     incident: shuffle(s, QUESTIONS.incident.map((_, i) => i)),
@@ -420,6 +439,17 @@ function act(s, pid, a, now) {
     case 'qresult': {
       if (a.type !== 'continue') return fail('bad');
       if (checkWin(s)) return { ok: true };
+      if (t.question.correct && RULES.correctPick) { // a right answer earns a choice of two cards
+        const c1 = draw(s), c2 = draw(s);
+        const cards = [c1, c2].filter(Boolean);
+        if (cards.length === 2) {
+          t.support = { cards, fact: null };
+          t.step = 'support';
+          t.deadline = timer(s, 'support', now);
+          return { ok: true };
+        }
+        if (cards.length === 1) p.hand.push(cards[0]);
+      }
       toDraw(s, now);
       return { ok: true };
     }

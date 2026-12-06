@@ -359,3 +359,10 @@ input,select{font:16px Inter,system-ui,sans-serif}
   .fxbanner,.fxbanner>div{animation-duration:1ms!important;animation-delay:0s!important}
   .fxbanner>div{animation:none}
 }
+.taskcard li.done{opacity:.6;text-decoration:line-through}
+.buildnow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#eef7d6;border:2px solid var(--lime);border-radius:12px;padding:10px 12px}
+.buildnow b{flex-basis:100%;font-size:14px}
+.buildnow .btn{animation:pulse 1.6s ease-in-out infinite}
+.buildnow .st{font-size:10px;font-weight:900;letter-spacing:.08em;border:1.5px solid currentColor;border-radius:3px;padding:0 4px;margin-left:4px}
+.buildnow .st.g{color:var(--good)}.buildnow .st.b{color:var(--bad)}
+.buildnow small{flex-basis:100%;color:var(--ink2);font-size:12.5px}
