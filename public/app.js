@@ -48,8 +48,10 @@ function cardInfo(id) {
 const catName = (c) => t('cat_' + c);
 // Cards in my hand I could implement right now, best first (a card that fills an empty slot,
 // or the version my side wants replacing the other one).
+const permitsLeft = (v) => RULES.buildsPerTurn - ((v.turn && v.turn.builds) || 0);
 function buildable(v) {
   const me = v.me, mine = v.players.find((p) => p.id === me.id);
+  if (v.turn && v.turn.step === 'main' && permitsLeft(v) <= 0) return [];
   const wantGood = me.identity !== 'bad';
   return me.hand.filter((id) => {
     if (me.locked.includes(id)) return false;
@@ -129,7 +131,17 @@ function centreHtml(v) {
   const low = v.trust < RULES.trustFloor;
   return `<div style="text-align:center"><div class="mark">ACT304</div><div class="motto">BUILD SAFELY. PROTECT PUBLIC TRUST. FIND THE TRAITOR.</div></div>
       <div class="dial"><div><div class="big ${low ? 'low' : ''}">${v.trust}%</div><div class="cap">${esc(t('trust'))}</div></div>${dieHtml(v.turn && v.turn.roll)}</div>
-      <div class="decks"><div class="deck g">NUCLEAR GENERAL<b>30</b></div><div class="deck c">CONSTRUCTION<b>${v.deckCount}</b></div><div class="deck i">NUCLEAR INCIDENT<b>30</b></div></div>`;
+      <div class="decks"><div class="deck g">NUCLEAR GENERAL<b>30</b></div><div class="deck c">CONSTRUCTION<b>${v.deckCount}</b></div><div class="deck i">NUCLEAR INCIDENT<b>30</b></div></div>
+      ${marketHtml(v)}`;
+}
+// The open market: face-up construction cards anyone may take instead of a blind draw.
+function marketHtml(v) {
+  if (!v.market || !v.market.length) return '';
+  const mine = v.me && v.me.task;
+  return `<div class="market" aria-label="${esc(t('market'))}"><span class="mk">${esc(t('market'))}</span>${v.market.map((id) => {
+    const i = cardInfo(id);
+    return `<button class="mcard ${i.task === mine ? 'minetask' : ''}" data-act="zoom" data-card="${id}" style="--cc:var(--c${i.cat})"><span class="t">T${i.task} · ${esc(catName(i.cat).split(/[ &与]/)[0])}</span><span class="n">${esc(i.pn)}</span><span class="st ${i.good ? 'g' : 'b'}">${i.good ? 'G' : 'B'}</span></button>`;
+  }).join('')}</div>`;
 }
 const pawnXY = (pos, k) => { const [r, c] = tileRC(pos); return [FR[c] + [-1.6, 1.6, -1.6, 1.6][k], FR[r] + [-1.6, -1.6, 1.6, 1.6][k]]; };
 // Static board for the home screen.
@@ -215,6 +227,7 @@ function topHtml(v) {
     <div class="stat"><b>${esc(t('round', { r: v.round }))}</b><span>${esc(t('meetingsLeft', { n: left }))}</span></div>
     <div class="stat"><b>${esc(t('trust'))} ${v.trust}%</b><div class="trustbar ${low ? 'low' : ''}"><i style="width:${v.trust}%"></i><u></u></div></div>
     ${low ? `<div class="banner">${esc(t('floorWarn'))}</div>` : ''}
+    ${v.lastRound && !v.winner ? `<div class="banner last">${esc(t('lastRoundTag'))}</div>` : ''}
     <span class="spacer"></span>
     ${S.room ? `<span class="chip">${esc(t('roomCode'))} ${esc(S.room.code)}</span>` : ''}
     ${!S.online && S.tr && S.tr.kind === 'online' ? `<span class="chip" style="background:var(--red)">${esc(t('disconnected'))}</span>` : ''}
@@ -326,7 +339,7 @@ function actionHtml(v) {
   const who = esc(curP.name);
   const head = `<h3>${mine ? esc(t('yourTurn')) : esc(t('turnOf', { name: curP.name }))}${timerHtml(tt.deadline)}</h3>`;
   const anyOut = v.players.some((p) => p.out);
-  const canCall = !v.me.out && v.meetingsUsed < RULES.maxMeetings && !anyOut;
+  const canCall = !v.me.out && v.meetingsUsed < RULES.maxMeetings && !anyOut && !(v.calledBy || []).includes(v.me.id);
   const meetBtn = canCall ? `<button class="btn red" data-act="callMeeting">${esc(t('callMeeting', { n: RULES.maxMeetings - v.meetingsUsed }))}</button>` : '';
   const inspection = tt.inspection && !tt.inspection.none
     ? `<p class="notice">${LOG[S.lang].inspect({ owner: tt.inspection.owner, cat: tt.inspection.cat, card: tt.inspection.card }, nameB(v), logX)}</p>` : '';
@@ -341,6 +354,17 @@ function actionHtml(v) {
       const fact = `<div class="fact"><b>${esc(t('supportTitle'))}.</b> ${esc(FACTS[tt.support.fact])}</div>`;
       if (!mine) return `${head}${fact}`;
       return `${head}${fact}<p>${esc(t('supportPick'))}</p><div class="choices">${tt.support.cards.map((c) => `<div>${cardHtml(c, { act: 'zoom', cls: 'big' })}<button class="btn wide" data-act="keep" data-card="${c}">${esc(t('keep'))}</button></div>`).join('')}</div>`;
+    }
+    case 'draw': {
+      if (!mine) return `${head}${inspection}<p>${esc(t('marketWait', { name: curP.name }))}</p>`;
+      const need = new Set(neededCats(v));
+      return `${head}${inspection}<p><b>${esc(t('marketTitle'))}.</b> ${esc(t('marketHelp'))}</p>
+        <div class="choices three">${v.market.map((c) => {
+          const i = cardInfo(c);
+          const useful = i.task === v.me.task && need.has(i.cat);
+          return `<div>${cardHtml(c, { act: 'zoom', note: useful ? `<span class="mine">★ ${esc(t('stillNeed'))}</span>` : '' })}<button class="btn wide ${useful ? 'lime' : ''}" data-act="take" data-card="${c}">${esc(t('marketTake'))}</button></div>`;
+        }).join('')}</div>
+        <div class="row"><button class="btn alt on-paper" data-act="take">${esc(t('marketDeck'))}</button></div>`;
     }
     case 'main': {
       if (!mine) return `${head}${inspection}<p>${esc(t('waitingFor', { name: curP.name }))}</p>${claimHtml(v)}`;
@@ -367,11 +391,13 @@ function actionHtml(v) {
       const canTrade = !used && !tt.tradeTried && v.me.hand.length > 0;
       const noneOfMine = !v.me.hand.some((c) => parseCard(c).task === v.me.task && neededCats(v).includes(parseCard(c).cat));
       const canBuild = buildable(v);
-      const buildBox = canBuild.length ? `<div class="buildnow"><b>${esc(t('canBuild', { n: canBuild.length }))}</b>${canBuild.map((id) => {
+      const left = permitsLeft(v);
+      const permitNote = left <= 0 ? `<p class="notice">${esc(t('permitsOut', { max: RULES.buildsPerTurn }))}</p>` : '';
+      const buildBox = canBuild.length ? `<div class="buildnow"><b>${esc(t('canBuild', { n: canBuild.length }))}</b><small>${esc(t('permits', { n: left, max: RULES.buildsPerTurn }))}</small>${canBuild.map((id) => {
         const i = cardInfo(id); const slot = v.players.find((p) => p.id === v.me.id).built[i.cat];
         return `<button class="btn lime small" data-act="implement" data-card="${id}">${esc(slot ? t('replace') : t('implement'))}: ${esc(i.vn)} <span class="st ${i.good ? 'g' : 'b'}">${i.good ? 'GOOD' : 'BAD'}</span></button>`;
       }).join('')}${v.me.identity !== 'bad' && canBuild.some((id) => !parseCard(id).good) ? `<small>${esc(t('badRisk'))}</small>` : ''}</div>` : '';
-      return `${head}${inspection}${buildBox}<p>${esc(t('mainHelp'))}</p>${used ? `<p class="notice">${esc(t('actionDone'))}</p>` : ''}${!used && canTrade && noneOfMine && neededCats(v).length ? `<p class="notice">${esc(t('tradeNudge'))}</p>` : ''}
+      return `${head}${inspection}${buildBox}${permitNote}<p>${esc(t('mainHelp'))}</p>${used ? `<p class="notice">${esc(t('actionDone'))}</p>` : ''}${!used && canTrade && noneOfMine && neededCats(v).length ? `<p class="notice">${esc(t('tradeNudge'))}</p>` : ''}
         <div class="row"><button class="btn alt on-paper" data-act="mode" data-mode="visit" ${canVisit ? '' : 'disabled'}>${esc(t('visit'))}</button>
         <button class="btn alt on-paper" data-act="mode" data-mode="trade" ${canTrade ? '' : 'disabled'}>${esc(t('trade'))}</button>
         <button class="btn" data-act="endTurn">${esc(t('endTurn'))}</button></div>${claimHtml(v)}`;
@@ -488,7 +514,7 @@ function endModal(v) {
     <td>${CATS.map((c) => (p.built[c] && p.built[c].card ? cardLabel(p.built[c].card) : '—')).join('<br>')}</td></tr>`).join('');
   const online = S.tr && S.tr.kind === 'online';
   const isHost = online && S.room && S.room.host === S.room.you;
-  return `<div class="modal"><div class="sheet"><p class="endhero ${w.side}">${esc(t(head))}</p><p>${esc(t('reason_' + w.reason))}</p>
+  return `<div class="modal"><div class="sheet"><p class="endhero ${w.side}">${esc(t(head))}</p><p>${esc(t('reason_' + w.reason + (w.reason === 'final' ? '_' + w.side : '')))}</p>
     <h2 style="font-size:18px;margin-top:14px">${esc(t('reveal'))}</h2>
     <div class="scroll"><table class="revealtbl"><thead><tr><th></th><th>${esc(t('identity'))}</th><th>Task</th><th>${esc(t('siteCol'))}</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="row">${online ? (isHost ? `<button class="btn" data-act="rematch">${esc(t('rematch'))}</button>` : '') : `<button class="btn" data-act="playAgain">${esc(t('playAgain'))}</button>`}
@@ -653,7 +679,7 @@ const errMsg = (e) => (STR[S.lang]['err_' + e] ? t('err_' + e) : t('err_generic'
 function onView(v) {
   if (S.view && v.gid === S.view.gid && v.seq < S.view.seq) return;
   const prev = S.view && S.view.gid === v.gid ? S.view : null;
-  const rects = new Map([...document.querySelectorAll('.hand [data-card]')].map((el) => [el.dataset.card, el.getBoundingClientRect()]));
+  const rects = new Map([...document.querySelectorAll('.hand [data-card], .market [data-card], .choices [data-card]')].map((el) => [el.dataset.card, el.getBoundingClientRect()]));
   if (typeof v.now === 'number') S.offset = v.now - Date.now();
   const key = v.turn ? `${v.round}-${v.turn.seat}` : '';
   if (key !== S.turnKey) { // new turn: clear per-turn UI
@@ -775,6 +801,17 @@ function fxFor(e, ctx) {
       later(at, () => { flyCard(deck(), handAnchor(p.player), { back: true, hideTarget: false, ms: 520 }); play('card'); });
       return 350;
     }
+    case 'take': {
+      const from = rects.get(p.card) || rectOf(q('#r-centre .market') || q('#r-centre .deck.c'));
+      if (p.player === me) {
+        const el = q(`.hand [data-card="${p.card}"]`);
+        if (el && at > 0) el.style.visibility = 'hidden';
+        later(at, () => { flyCard(from, q(`.hand [data-card="${p.card}"]`), { html: face(p.card) }); play('card'); });
+        return 500;
+      }
+      later(at, () => { flyCard(from, handAnchor(p.player), { html: face(p.card), hideTarget: false, ms: 620 }); play('card'); });
+      return 520;
+    }
     case 'implemented':
     case 'replaced': {
       const card = p.player === me ? (v.players.find((x) => x.id === me).built[p.cat] || {}).card : null;
@@ -819,7 +856,7 @@ function fxFor(e, ctx) {
       later(at, () => {
         play('siren');
         flash('red', 1300);
-        banner(t(e.k), { tone: 'red', sub: p.by ? t('calledBy', { name: pname(v, p.by) }) : '', ms: 1900 });
+        banner(t(e.k), { tone: 'red', sub: p.by ? t('calledBy', { name: pname(v, p.by) }) : e.k === 'finalVerdict' && v.lastRound ? t('verdictNow') : '', ms: 1900 });
       });
       return 1400;
     case 'voteResult':
@@ -842,8 +879,11 @@ function fxFor(e, ctx) {
     case 'trustWarn':
       later(at, () => play('warn'));
       return 450;
+    case 'lastRound':
+      later(at, () => { play('round'); banner(t('lastRoundTag'), { tone: 'orange', sub: t('lastRoundSub'), ms: 2000 }); });
+      return 1500;
     case 'roundEnd':
-      if (p.round >= RULES.maxRounds || v.winner) return 0;
+      if (p.round >= RULES.maxRounds || v.winner || (v.meeting && v.meeting.final)) return 0;
       later(at, () => { play('round'); banner(t('round', { r: p.round + 1 }), { ms: 1100 }); });
       return 900;
     case 'turn':
@@ -968,6 +1008,7 @@ const H = {
   answer(d) { send({ type: 'answer', choice: Number(d.i) }); },
   continue() { send({ type: 'continue' }); },
   keep(d) { send({ type: 'keep', card: d.card }); },
+  take(d) { send({ type: 'take', card: d.card || null }); },
   implement(d) { send({ type: 'implement', card: d.card }).then((r) => { if (r && r.ok) S.ui.sel = null; }); },
   mode(d) {
     S.ui.mode = d.mode; S.ui.sel = null;

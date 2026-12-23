@@ -14,7 +14,13 @@ export const RULES = {
   mulligan: true,    // once, before round 1, everyone may swap any cards from their starting hand
   handLimit: 6,
   maxMeetings: 2,
+  meetingsPerPlayer: 1,   // each director has one emergency call per game
   maxRounds: 12,
+  buildsPerTurn: 2,       // construction permits: cards you may implement in one turn
+  meetingsEndGame: false, // v1.0: using both meetings without a catch was an instant Traitor win
+  failIsTraitorWin: true, // every ending where Good fails is a Traitor win (no "everyone loses")
+  earlyVerdict: true,
+  market: 3,              // face-up construction cards; each turn take one of them or the top of the deck     // all Good hospitals built while the Traitor hides -> final verdict at once
 };
 
 // Default timers in ms. `null` = no time limit for that step.
@@ -24,6 +30,7 @@ export const TIMERS = {
   question: 30000,
   qresult: 9000,
   support: 30000,
+  draw: 30000,
   main: 120000,
   trade: 30000,
   discard: 30000,
@@ -34,7 +41,7 @@ export const TIMERS = {
 
 // Relaxed timers for single-player: humans are never rushed, only display steps auto-advance.
 export const RELAXED_TIMERS = {
-  mulligan: null, roll: null, question: null, qresult: null, support: null, main: null,
+  mulligan: null, roll: null, question: null, qresult: null, support: null, draw: null, main: null,
   trade: null, discard: null, discuss: null, vote: null, result: null,
 };
 

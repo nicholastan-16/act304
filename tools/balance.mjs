@@ -2,7 +2,7 @@
 // Usage: node tools/balance.mjs [games=2000] [level=normal]
 // Reports how often the sharp player's side wins, by the sharp player's identity.
 import { createGame, applyAction, getView, waitingOn } from '../shared/engine.js';
-import { botDecide, suspicion, BOT_LEVELS } from '../shared/bots.js';
+import { botDecide, suspicion, BOT_LEVELS, canCallMeeting } from '../shared/bots.js';
 import { CATS, parseCard, RULES } from '../shared/rules.js';
 if (process.env.R) Object.assign(RULES, JSON.parse(process.env.R));
 
@@ -36,6 +36,7 @@ function sharpDecide(view, rand) {
   const me = view.me;
   if (me.identity !== 'good') return botDecide(view, { rand, level: 'hard' });
   if (!view.waitingOn.includes(me.id) || view.winner) return null;
+  if (view.setup) return botDecide(view, { rand, level: 'hard' });
   const t = view.turn, m = view.meeting;
   const score = sharpScore(view);
   const top = Object.entries(score).sort((a, b) => b[1] - a[1])[0];
@@ -43,7 +44,7 @@ function sharpDecide(view, rand) {
     if (!me.canVote) return null;
     return { type: 'vote', target: top && (top[1] >= 1 || m.final) ? top[0] : null };
   }
-  if (!m && t.step === 'roll' && view.meetingsUsed < RULES.maxMeetings && !view.players.some((p) => p.out)) {
+  if (!m && t.step === 'roll' && canCallMeeting(view)) {
     const second = Object.values(score).sort((a, b) => b - a)[1] ?? 0;
     const late = view.round >= RULES.maxRounds - 2;
     if (top && top[1] >= 2 && top[1] - second >= 1.5) return { type: 'callMeeting' };

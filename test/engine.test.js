@@ -20,7 +20,7 @@ function mulberry(seed) {
 }
 
 function cardCount(s) {
-  let n = s.deck.length + s.discard.length;
+  let n = s.deck.length + s.discard.length + s.market.length;
   for (const p of s.players) {
     n += p.hand.length;
     for (const c of CATS) if (p.built[c]) n += 1;
@@ -168,16 +168,117 @@ test('vote threshold is a majority of eligible voters', () => {
   assert.equal(s.winner, null); // Good still has to finish construction
 });
 
-test('two failed meetings hand the Traitor the win', () => {
+test('failed meetings are used up but do not end the game', () => {
   const s = ready(createGame({ players: players(), seed: 9, now: 0 }));
   for (let k = 0; k < 2; k++) {
-    const caller = s.players[s.turn.seat];
+    const caller = s.players[k];
     assert.ok(applyAction(s, caller.id, { type: 'callMeeting' }, 0).ok);
     for (const p of s.players) applyAction(s, p.id, { type: 'ready' }, 0);
     for (const p of s.players) applyAction(s, p.id, { type: 'vote', target: null }, 0);
     applyAction(s, caller.id, { type: 'continue' }, 0);
   }
-  assert.deepEqual(s.winner, { side: 'bad', reason: 'meetings' });
+  assert.equal(s.winner, null);
+  assert.equal(s.meetingsUsed, 2);
+  assert.equal(applyAction(s, s.players[0].id, { type: 'callMeeting' }, 0).error, 'noMeetingsLeft');
+  assert.equal(applyAction(s, s.players[s.turn.seat].id, { type: 'callMeeting' }, 0).ok, false);
+  assert.equal(s.turn.step, 'roll');
+});
+
+test('each director has one emergency call', () => {
+  const s = ready(createGame({ players: players(), seed: 9, now: 0 }));
+  const caller = s.players[0];
+  assert.ok(applyAction(s, caller.id, { type: 'callMeeting' }, 0).ok);
+  for (const p of s.players) applyAction(s, p.id, { type: 'ready' }, 0);
+  for (const p of s.players) applyAction(s, p.id, { type: 'vote', target: null }, 0);
+  applyAction(s, caller.id, { type: 'continue' }, 0);
+  assert.equal(applyAction(s, caller.id, { type: 'callMeeting' }, 0).error, 'alreadyCalled');
+  assert.ok(applyAction(s, s.players[1].id, { type: 'callMeeting' }, 0).ok);
+});
+
+test('two wrong votes leave Good without a majority: the Traitor wins', () => {
+  const s = ready(createGame({ players: players(), seed: 9, now: 0 }));
+  const bad = s.players.find((p) => p.identity === 'bad');
+  const goods = s.players.filter((p) => p.identity === 'good');
+  for (const [k, victim] of [goods[0], goods[1]].entries()) {
+    const caller = goods[2 - k];
+    assert.ok(applyAction(s, caller.id, { type: 'callMeeting' }, 0).ok);
+    for (const p of s.players) applyAction(s, p.id, { type: 'ready' }, 0);
+    for (const p of s.players) if (p.canVote) applyAction(s, p.id, { type: 'vote', target: p === victim ? bad.id : victim.id }, 0);
+    assert.equal(s.meeting.result.target, victim.id);
+    applyAction(s, caller.id, { type: 'continue' }, 0);
+  }
+  assert.deepEqual(s.winner, { side: 'bad', reason: 'novoters' });
+});
+
+test('open market: take a face-up card (public) or draw blind; market refills', () => {
+  const s = ready(createGame({ players: players(), seed: 5, now: 0 }));
+  assert.equal(s.market.length, 3);
+  let guard = 0;
+  while (s.turn.step !== 'draw' && guard++ < 50) {
+    const p = s.players[s.turn.seat];
+    const step = s.turn.step;
+    if (step === 'roll') applyAction(s, p.id, { type: 'roll' }, 0);
+    else if (step === 'question') applyAction(s, p.id, { type: 'answer', choice: QUESTIONS[s.turn.question.deck][s.turn.question.idx].answer }, 0);
+    else if (step === 'qresult') applyAction(s, p.id, { type: 'continue' }, 0);
+    else if (step === 'support') applyAction(s, p.id, { type: 'keep', card: s.turn.support.cards[0] }, 0);
+    else if (step === 'main') applyAction(s, p.id, { type: 'endTurn' }, 0);
+    else if (step === 'discard') applyAction(s, p.id, { type: 'discard', cards: p.hand.slice(6) }, 0);
+  }
+  assert.equal(s.turn.step, 'draw');
+  const p = s.players[s.turn.seat];
+  const pick = s.market[1];
+  const n = p.hand.length;
+  assert.equal(applyAction(s, p.id, { type: 'take', card: '9ZZ' }, 0).ok, false);
+  assert.ok(applyAction(s, p.id, { type: 'take', card: pick }, 0).ok);
+  assert.equal(p.hand.length, n + 1);
+  assert.ok(p.hand.includes(pick));
+  assert.equal(s.market.length, 3);
+  assert.ok(!s.market.includes(pick));
+  assert.equal(s.turn.step, 'main');
+  const e = s.log.filter((x) => x.k === 'take').pop();
+  assert.ok(!e.to && e.p.card === pick, 'which card was taken is public');
+  assert.deepEqual(getView(s, s.players[(s.turn.seat + 1) % 4].id).market, s.market);
+  assert.equal(cardCount(s), 32);
+});
+
+test('building permits: at most 2 cards implemented per turn', () => {
+  const s = ready(createGame({ players: players(), seed: 12, now: 0 }));
+  const p = s.players[s.turn.seat];
+  p.hand = [`${p.task}SG`, `${p.task}RG`, `${p.task}EG`];
+  s.deck = s.deck.filter((c) => !p.hand.includes(c));
+  s.market = s.market.filter((c) => !p.hand.includes(c));
+  s.turn.step = 'main';
+  for (const c of p.hand.slice(0, 2)) assert.ok(applyAction(s, p.id, { type: 'implement', card: c }, 0).ok);
+  assert.deepEqual(applyAction(s, p.id, { type: 'implement', card: `${p.task}EG` }, 0), { ok: false, error: 'noPermits' });
+});
+
+test('all Good hospitals built while the Traitor hides: the round finishes, then the final verdict', () => {
+  const s = ready(createGame({ players: players(), seed: 14, now: 0 }));
+  const bad = s.players.find((p) => p.identity === 'bad');
+  for (const p of s.players) if (p.identity === 'good') for (const c of CATS) p.built[c] = { card: `${p.task}${c}G`, revealed: false };
+  const p = s.players[s.turn.seat];
+  assert.equal(p.identity, 'good');
+  const card = `${p.task}SB`;
+  p.hand.push(card);
+  s.turn.step = 'main';
+  assert.ok(applyAction(s, p.id, { type: 'implement', card }, 0).ok);
+  assert.equal(s.lastRound, true);
+  assert.equal(s.meeting, null, 'no vote until the round is over');
+  let guard = 0;
+  while (!s.meeting && guard++ < 200) {
+    const q = s.players[s.turn.seat];
+    const step = s.turn.step;
+    const a = step === 'roll' ? { type: 'roll' } : step === 'question' ? { type: 'answer', choice: QUESTIONS[s.turn.question.deck][s.turn.question.idx].answer }
+      : step === 'qresult' ? { type: 'continue' } : step === 'support' ? { type: 'keep', card: s.turn.support.cards[0] }
+      : step === 'draw' ? { type: 'take', card: null } : step === 'discard' ? { type: 'discard', cards: q.hand.slice(6) } : { type: 'endTurn' };
+    applyAction(s, q.id, a, 0);
+  }
+  assert.ok(s.meeting && s.meeting.final, 'final verdict opened at round end');
+  assert.equal(s.round, 1);
+  for (const q of s.players) applyAction(s, q.id, { type: 'ready' }, 0);
+  for (const q of s.players) applyAction(s, q.id, { type: 'vote', target: q === bad ? s.players.find((x) => x !== bad).id : bad.id }, 0);
+  applyAction(s, p.id, { type: 'continue' }, 0);
+  assert.deepEqual(s.winner, { side: 'good', reason: 'final' });
 });
 
 test('1000 bot games finish cleanly with sane outcomes', () => {
@@ -197,6 +298,7 @@ test('1000 bot games finish cleanly with sane outcomes', () => {
   const side = (x) => Object.entries(tally).filter(([k]) => k.startsWith(x)).reduce((a, [, v]) => a + v, 0) / N;
   console.log('outcomes', tally, 'good', side('good'), 'bad', side('bad'), 'none', side('none'), 'avg rounds', rounds / N);
   assert.ok(side('good') > 0.15 && side('bad') > 0.15, 'one side never wins');
+  assert.equal(side('none'), 0, 'every game has a winner');
 });
 
 test('timeouts keep an idle game moving', () => {

@@ -25,6 +25,7 @@ export function createGame({ players, seed = Date.now(), now = Date.now(), timer
     lowStreak: 0,
     round: 1,
     meetingsUsed: 0,
+    calledBy: [],      // who has used their emergency call
     winner: null,
     players: players.map((p) => ({
       id: p.id, name: String(p.name).slice(0, 20), bot: !!p.bot,
@@ -35,6 +36,7 @@ export function createGame({ players, seed = Date.now(), now = Date.now(), timer
     })),
     deck: [],
     discard: [],
+    market: [],
     qdecks: {},
     turn: null,
     meeting: null,
@@ -57,6 +59,7 @@ export function createGame({ players, seed = Date.now(), now = Date.now(), timer
       }
     }
   }
+  if (RULES.market) for (let k = 0; k < RULES.market; k++) s.market.push(s.deck.pop());
   s.qdecks = {
     general: shuffle(s, QUESTIONS.general.map((_, i) => i)),
     incident: shuffle(s, QUESTIONS.incident.map((_, i) => i)),
@@ -80,7 +83,11 @@ const cur = (s) => s.players[s.turn.seat];
 const traitorOf = (s) => s.players.find((p) => p.identity === 'bad');
 const active = (s) => s.players.filter((p) => !p.out);
 const voters = (s) => s.players.filter((p) => !p.out && p.canVote);
-const timer = (s, step, now) => (s.timers[step] == null ? null : now + s.timers[step]);
+// A step missing from custom timers falls back to the default.
+const timer = (s, step, now) => {
+  const ms = step in s.timers ? s.timers[step] : TIMERS[step];
+  return ms == null ? null : now + ms;
+};
 
 function changeTrust(s, delta, reason) {
   const before = s.trust;
@@ -116,7 +123,7 @@ export function canImplement(p, id) {
 // ---------------------------------------------------------------- turn flow
 
 function startTurn(s, seat, now) {
-  s.turn = { seat, step: 'roll', deadline: timer(s, 'roll', now), actionUsed: false, tradeTried: false, roll: null };
+  s.turn = { seat, step: 'roll', deadline: timer(s, 'roll', now), actionUsed: false, tradeTried: false, roll: null, builds: 0 };
   cur(s).locked = [];
   log(s, 'turn', { player: cur(s).id });
 }
@@ -151,19 +158,26 @@ function endRound(s, now) {
   if (s.trust < RULES.trustFloor) {
     s.lowStreak++;
     log(s, 'trustWarn', { streak: s.lowStreak });
-    if (s.lowStreak >= RULES.lowRoundsToLose) return finish(s, 'none', 'trust');
+    if (s.lowStreak >= RULES.lowRoundsToLose) return finish(s, fails(), 'trust');
   } else s.lowStreak = 0;
   log(s, 'roundEnd', { round: s.round });
+  if (s.lastRound && !traitorOf(s).out) {
+    openMeeting(s, null, now, true);
+    return true;
+  }
   if (s.round >= RULES.maxRounds) {
-    if (!traitorOf(s).out) {
+    if (!traitorOf(s).out && (!RULES.failIsTraitorWin || goodDone(s))) {
       openMeeting(s, null, now, true);
       return true;
     }
-    return finish(s, 'none', 'unfinished');
+    return finish(s, fails(), 'unfinished');
   }
   s.round++;
   return false;
 }
+
+const fails = () => (RULES.failIsTraitorWin ? 'bad' : 'none');
+const goodDone = (s) => s.players.every((p) => p.identity === 'bad' || isComplete(p));
 
 function finish(s, side, reason) {
   s.winner = { side, reason };
@@ -173,12 +187,23 @@ function finish(s, side, reason) {
   return true;
 }
 
-function checkWin(s) {
+// Good can still vote the Traitor out only while the Good voters alone make a majority.
+function goodCanStillVote(s) {
+  const n = voters(s).length;
+  return n - 1 >= Math.floor(n / 2) + 1;
+}
+
+function checkWin(s, now = 0) {
   if (s.winner) return true;
+  if (s.meeting && s.meeting.final) return true;
   const t = traitorOf(s);
   if (!t.out && isComplete(t) && s.trust >= RULES.trustFloor) return finish(s, 'bad', 'built');
-  if (t.out && s.players.every((p) => p.identity === 'bad' || isComplete(p)) && s.trust >= RULES.trustFloor)
-    return finish(s, 'good', 'all');
+  if (t.out && goodDone(s) && s.trust >= RULES.trustFloor) return finish(s, 'good', 'all');
+  if (!t.out && !goodCanStillVote(s)) return finish(s, 'bad', 'novoters');
+  if (!t.out && RULES.earlyVerdict && !s.lastRound && goodDone(s)) {
+    s.lastRound = true; // every Good hospital stands: finish this round, then the final verdict
+    log(s, 'lastRound', { round: s.round });
+  }
   return false;
 }
 
@@ -209,7 +234,7 @@ function resolveTile(s, now) {
       log(s, 'inspectNone', { by: p.id });
       s.turn.inspection = { none: true };
     }
-    if (checkWin(s)) return;
+    if (checkWin(s, now)) return;
     return toDraw(s, now);
   }
   if (tile.kind === 'F') {
@@ -228,7 +253,24 @@ function resolveTile(s, now) {
   return toDraw(s, now);
 }
 
+function refillMarket(s) {
+  while (RULES.market && s.market.length < RULES.market) {
+    const c = draw(s);
+    if (!c) break;
+    s.market.push(c);
+  }
+}
+
 function toDraw(s, now) {
+  if (RULES.market && s.market.length) {
+    s.turn.step = 'draw';
+    s.turn.deadline = timer(s, 'draw', now);
+    return;
+  }
+  drawFromDeck(s, now);
+}
+
+function drawFromDeck(s, now) {
   const c = draw(s);
   if (c) cur(s).hand.push(c);
   log(s, 'draw', { player: cur(s).id });
@@ -294,13 +336,12 @@ function closeMeeting(s, now) {
   s.meeting = null;
   const t = traitorOf(s);
   if (m.final) {
-    if (t.out && s.players.every((p) => p.identity === 'bad' || isComplete(p)) && s.trust >= RULES.trustFloor)
-      return finish(s, 'good', 'final');
-    if (t.out) return finish(s, 'none', 'unfinished');
+    if (t.out && goodDone(s) && s.trust >= RULES.trustFloor) return finish(s, 'good', 'final');
+    if (t.out) return finish(s, fails(), 'unfinished');
     return finish(s, 'bad', 'final');
   }
-  if (checkWin(s)) return;
-  if (!t.out && s.meetingsUsed >= RULES.maxMeetings) return finish(s, 'bad', 'meetings');
+  if (checkWin(s, now)) return;
+  if (RULES.meetingsEndGame && !t.out && s.meetingsUsed >= RULES.maxMeetings) return finish(s, 'bad', 'meetings');
   // Resume play. If the player whose turn it was got voted out, move on.
   if (cur(s).out) {
     const from = s.turn.seat;
@@ -323,6 +364,7 @@ export function applyAction(s, playerId, a, now = Date.now()) {
 }
 
 function act(s, pid, a, now) {
+  if (!s.market) s.market = []; // games saved before the open market existed
   const p = P(s, pid);
   if (!p) return fail('notPlayer');
   if (s.winner) return fail('gameOver');
@@ -387,7 +429,10 @@ function act(s, pid, a, now) {
     if (p.out) return fail('out');
     if (t.step !== 'roll') return fail('notNow');
     if (s.meetingsUsed >= RULES.maxMeetings) return fail('noMeetingsLeft');
+    if (!s.calledBy) s.calledBy = [];
+    if (s.calledBy.filter((x) => x === pid).length >= RULES.meetingsPerPlayer) return fail('alreadyCalled');
     if (traitorOf(s).out) return fail('notNow');
+    s.calledBy.push(pid);
     openMeeting(s, pid, now);
     return { ok: true };
   }
@@ -448,7 +493,7 @@ function act(s, pid, a, now) {
     }
     case 'qresult': {
       if (a.type !== 'continue') return fail('bad');
-      if (checkWin(s)) return { ok: true };
+      if (checkWin(s, now)) return { ok: true };
       if (t.question.correct && RULES.correctPick) { // a right answer earns a choice of two cards
         const c1 = draw(s), c2 = draw(s);
         const cards = [c1, c2].filter(Boolean);
@@ -473,18 +518,33 @@ function act(s, pid, a, now) {
       toDraw(s, now);
       return { ok: true };
     }
+    case 'draw': { // take a face-up card (everyone sees which) or the top of the deck
+      if (a.type !== 'take') return fail('bad');
+      if (a.card == null) { drawFromDeck(s, now); return { ok: true }; }
+      const i = s.market.indexOf(a.card);
+      if (i < 0) return fail('bad');
+      s.market.splice(i, 1);
+      p.hand.push(a.card);
+      log(s, 'take', { player: pid, card: a.card });
+      refillMarket(s);
+      t.step = 'main';
+      t.deadline = timer(s, 'main', now);
+      return { ok: true };
+    }
     case 'main': {
       if (a.type === 'implement') {
         if (!p.hand.includes(a.card)) return fail('notInHand');
         if (p.locked.includes(a.card)) return fail('lockedCard');
         if (!canImplement(p, a.card)) return fail('notYourProject');
+        if (t.builds >= RULES.buildsPerTurn) return fail('noPermits');
         const c = parseCard(a.card);
         const old = p.built[c.cat];
         if (old) s.discard.push(old.card);
         p.hand.splice(p.hand.indexOf(a.card), 1);
         p.built[c.cat] = { card: a.card, revealed: false };
+        t.builds++;
         log(s, old ? 'replaced' : 'implemented', { player: pid, cat: c.cat });
-        checkWin(s);
+        checkWin(s, now);
         return { ok: true };
       }
       if (a.type === 'visit') {
@@ -578,6 +638,7 @@ export function tick(s, now = Date.now()) {
     question: () => act(s, p.id, { type: 'answer', choice: -1 }, now),
     qresult: () => act(s, p.id, { type: 'continue' }, now),
     support: () => act(s, p.id, { type: 'keep', card: t.support.cards[0] }, now),
+    draw: () => act(s, p.id, { type: 'take', card: null }, now),
     main: () => act(s, p.id, { type: 'endTurn' }, now),
     trade: () => act(s, t.trade.to, { type: 'tradeRespond', accept: false }, now),
     discard: () => act(s, p.id, { type: 'discard', cards: p.hand.slice(RULES.handLimit) }, now),
@@ -642,9 +703,9 @@ export function getView(s, pid) {
     };
   }
   return {
-    gid: s.gid, seq: s.seq, round: s.round, trust: s.trust, lowStreak: s.lowStreak, meetingsUsed: s.meetingsUsed,
-    deckCount: s.deck.length, discardCount: s.discard.length, firstSeat: s.firstSeat,
-    winner: s.winner, players, turn: t, meeting, setup: s.setup ? { done: [...s.setup.done], deadline: s.setup.deadline } : null, waitingOn: waitingOn(s),
+    gid: s.gid, seq: s.seq, round: s.round, trust: s.trust, lowStreak: s.lowStreak, meetingsUsed: s.meetingsUsed, calledBy: [...(s.calledBy || [])],
+    market: [...s.market], deckCount: s.deck.length, discardCount: s.discard.length, firstSeat: s.firstSeat,
+    winner: s.winner, lastRound: !!s.lastRound, players, turn: t, meeting, setup: s.setup ? { done: [...s.setup.done], deadline: s.setup.deadline } : null, waitingOn: waitingOn(s),
     me: me && {
       id: me.id, identity: me.identity, task: me.task, hand: [...me.hand], locked: [...me.locked],
       seen: deepCopy(me.seen), canVote: me.canVote, out: me.out,

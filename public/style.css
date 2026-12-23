@@ -88,7 +88,7 @@ input,select{font:16px Inter,system-ui,sans-serif}
 .tile.start{background:#8a8f93;color:#fff}
 .tile .lbl{font-size:clamp(6px,.7vw,9px);letter-spacing:.02em}
 .tile.here{box-shadow:inset 0 0 0 3px var(--orange)}
-.centre{grid-row:2/12;grid-column:2/12;background:#fdf7c9;color:#3b2a12;display:grid;grid-template-rows:auto 1fr auto;align-items:center;justify-items:center;padding:4% 5%;gap:2%;position:relative;overflow:hidden}
+.centre{grid-row:2/12;grid-column:2/12;background:#fdf7c9;color:#3b2a12;display:grid;grid-template-rows:auto 1fr auto auto;align-items:center;justify-items:center;padding:4% 5%;gap:2%;position:relative;overflow:hidden}
 .centre .mark{font-size:clamp(30px,7.5vw,84px);text-shadow:none}
 .centre .motto{font-weight:800;color:#e0953f;font-size:clamp(7px,1vw,13px);letter-spacing:.02em;text-align:center}
 .decks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6%;width:100%;align-items:end}
@@ -366,3 +366,18 @@ input,select{font:16px Inter,system-ui,sans-serif}
 .buildnow .st{font-size:10px;font-weight:900;letter-spacing:.08em;border:1.5px solid currentColor;border-radius:3px;padding:0 4px;margin-left:4px}
 .buildnow .st.g{color:var(--good)}.buildnow .st.b{color:var(--bad)}
 .buildnow small{flex-basis:100%;color:var(--ink2);font-size:12.5px}
+
+/* open market (face-up construction cards) */
+.market{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:4%;width:100%;align-items:stretch}
+.market .mk{writing-mode:vertical-rl;transform:rotate(180deg);font-size:clamp(6px,.75vw,10px);font-weight:800;letter-spacing:.08em;color:#8a6a35;text-transform:uppercase;text-align:center}
+.mcard{position:relative;background:var(--paper);color:var(--ink);border:0;border-top:4px solid var(--cc);border-radius:5px;padding:4px 5px 14px;text-align:left;box-shadow:1px 2px 0 rgba(0,0,0,.2);min-width:0;overflow:hidden;cursor:zoom-in}
+.mcard .t{display:block;font-size:clamp(6px,.7vw,9.5px);font-weight:800;color:var(--cc);letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mcard .n{display:block;font:700 clamp(7px,.85vw,12px)/1.1 Lora,Georgia,serif;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mcard .st{position:absolute;right:4px;bottom:2px;font-size:clamp(6px,.7vw,10px);font-weight:900;padding:0 3px;border:1.5px solid currentColor;border-radius:2px}
+.mcard .st.g{color:var(--good)}.mcard .st.b{color:var(--bad)}
+.mcard.minetask{box-shadow:0 0 0 2px var(--lime),1px 2px 0 rgba(0,0,0,.2)}
+.choices.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.choices.three .card{width:100%;min-height:0}
+@media (max-width:560px){.choices.three{grid-template-columns:1fr}.choices.three .card{min-height:0}}
+.topbar .banner.last,.banner.last{background:var(--orange);color:#2b1a05}
+.choices.three .card .mine{position:static;display:block;margin-top:5px}

@@ -13,6 +13,10 @@ export const BOT_LEVELS = {
   hard: { accGeneral: 0.85, accIncident: 0.8, callAt: 3, lie: 0.3, smartLies: true, hold: 3, noise: 0.05 },
 };
 
+// May this player call a meeting now? (meetings left, own emergency call unused, Traitor still hidden)
+export const canCallMeeting = (view) => view.meetingsUsed < RULES.maxMeetings && !view.players.some((p) => p.out) &&
+  (view.calledBy || []).filter((x) => x === view.me.id).length < (RULES.meetingsPerPlayer ?? 99);
+
 const pick = (rand, arr) => arr[Math.floor(rand() * arr.length)];
 
 // How much a card is worth to this bot (higher = keep).
@@ -50,6 +54,18 @@ export function suspicion(view) {
     }
     score[p.id] = s;
   }
+  // Answers are public: an honest director misses about a third; far more than that is a warning sign.
+  const asked = {}, missed = {};
+  for (const e of view.log) {
+    if (e.k !== 'answer' || !(e.p.player in score)) continue;
+    asked[e.p.player] = (asked[e.p.player] || 0) + 1;
+    if (!e.p.correct) missed[e.p.player] = (missed[e.p.player] || 0) + 1;
+  }
+  for (const id of Object.keys(asked)) if (asked[id] >= 3) score[id] += Math.max(0, (missed[id] || 0) - 0.4 * asked[id]) * 0.6;
+  // Grabbing a Bad card from the open market is a public tell (honest directors prefer Good ones).
+  for (const e of view.log) {
+    if (e.k === 'take' && e.p.player in score && !parseCard(e.p.card).good) score[e.p.player] += e.r <= 5 ? 0.7 : 0.3;
+  }
   for (const e of view.log) {
     if (e.k !== 'claim') continue;
     const { player: by, target, cat, good } = e.p;
@@ -77,7 +93,9 @@ function traitorBuildsBad(view, me, mine, L) {
   if (!L.hold) return true;
   const badBuilt = CATS.filter((c) => mine.built[c] && !parseCard(mine.built[c].card).good).length;
   const badInHand = new Set(me.hand.filter((id) => { const c = parseCard(id); return c.task === me.task && !c.good && !(mine.built[c.cat] && !parseCard(mine.built[c.cat].card).good); }).map((id) => parseCard(id).cat)).size;
-  if (badBuilt + badInHand >= 4) return view.trust >= RULES.trustFloor; // finish in one turn
+  const permits = RULES.buildsPerTurn - ((view.turn && view.turn.builds) || 0);
+  if (badBuilt + badInHand >= 4 && 4 - badBuilt <= permits) return view.trust >= RULES.trustFloor; // finish this turn
+  if (badBuilt + badInHand >= 4) return true; // race: the permits limit means it takes more than one turn
   const handFull = me.hand.length >= RULES.handLimit - 1;
   return view.round >= L.hold || (handFull && view.round >= Math.min(L.hold, 3));
 }
@@ -153,7 +171,7 @@ export function botDecide(view, { rand = Math.random, level = 'normal' } = {}) {
 
   switch (t.step) {
     case 'roll': {
-      if (!traitor && view.meetingsUsed < RULES.maxMeetings && !view.players.some((p) => p.out)) {
+      if (!traitor && canCallMeeting(view)) {
         const score = suspicion(view);
         const target = bestTarget(score, rand);
         const lateGame = view.round >= RULES.maxRounds - 3;
@@ -176,14 +194,23 @@ export function botDecide(view, { rand = Math.random, level = 'normal' } = {}) {
       const [a, b] = t.support.cards;
       return { type: 'keep', card: value(me, mine.built, a) >= value(me, mine.built, b) ? a : b };
     }
+    case 'draw': { // face-up card if it helps; a careful Traitor rarely grabs its Bad cards in public
+      const best = [...view.market].sort((x, y) => value(me, mine.built, y) - value(me, mine.built, x))[0];
+      if (!best) return { type: 'take', card: null };
+      const val = value(me, mine.built, best);
+      const c = parseCard(best);
+      if (traitor && !c.good && val >= 3 && L.smartLies && rand() < 0.5 && view.round < RULES.maxRounds - 3) return { type: 'take', card: null };
+      if (!traitor && !c.good && val < 3 && view.round < 6) return { type: 'take', card: null };
+      return { type: 'take', card: val >= 1.5 ? best : null };
+    }
     case 'discard': {
       const n = me.hand.length - RULES.handLimit;
       const sorted = [...me.hand].sort((x, y) => value(me, mine.built, x) - value(me, mine.built, y));
       return { type: 'discard', cards: sorted.slice(0, n) };
     }
     case 'main': {
-      // 1. implement
-      for (const id of me.hand) {
+      // 1. implement (up to the construction permits for this turn)
+      for (const id of (t.builds || 0) < RULES.buildsPerTurn ? me.hand : []) {
         if (me.locked.includes(id)) continue;
         const c = parseCard(id);
         if (c.task !== me.task) continue;

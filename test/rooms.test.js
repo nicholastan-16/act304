@@ -55,7 +55,7 @@ test('rooms: chat is trimmed and limited', () => {
 });
 
 test('rooms: a game with one idle human and three bots runs to the end on timers', async () => {
-  const fast = { mulligan: 5, roll: 5, question: 5, qresult: 5, support: 5, main: 5, trade: 5, discard: 5, discuss: 5, vote: 5, result: 5 };
+  const fast = { mulligan: 5, roll: 5, question: 5, qresult: 5, support: 5, draw: 5, main: 5, trade: 5, discard: 5, discuss: 5, vote: 5, result: 5 };
   const rm = new RoomManager({ botDelay: () => 0, timers: fast });
   const { code } = rm.create(TK(1), 'Idle');
   for (let i = 0; i < 3; i++) rm.addBot(code, TK(1));
